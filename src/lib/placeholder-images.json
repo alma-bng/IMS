@@ -1,3 +1,76 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "p1",
+      "description": "Wireless over-ear headphones",
+      "imageUrl": "https://images.unsplash.com/photo-1651435866499-d9538767a36e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxoZWFkcGhvbmVzJTIwYXVkaW98ZW58MHx8fHwxNzcyMDE1OTY2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "headphones audio"
+    },
+    {
+      "id": "p2",
+      "description": "Smartwatch with fitness tracker",
+      "imageUrl": "https://images.unsplash.com/photo-1739287700815-7eef4abaab4d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxzbWFydHdhdGNoJTIwdGVjaG5vbG9neXxlbnwwfHx8fDE3NzIxMzIxMzl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "smartwatch technology"
+    },
+    {
+      "id": "p3",
+      "description": "Mechanical gaming keyboard",
+      "imageUrl": "https://images.unsplash.com/photo-1657836500226-3c09ccc838e0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxrZXlib2FyZCUyMGNvbXB1dGVyfGVufDB8fHx8MTc3MjEzMjE0MHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "keyboard computer"
+    },
+    {
+      "id": "p4",
+      "description": "4K UHD Monitor",
+      "imageUrl": "https://images.unsplash.com/photo-1666771410140-0573b232426e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxtb25pdG9yJTIwc2NyZWVufGVufDB8fHx8MTc3MjEzMjEzOXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "monitor screen"
+    },
+    {
+      "id": "p5",
+      "description": "Ergonomic office chair",
+      "imageUrl": "https://images.unsplash.com/photo-1658046157153-81a742aebdb6?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Y2hhaXIlMjBvZmZpY2V8ZW58MHx8fHwxNzcyMTMyMTQwfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "chair office"
+    },
+    {
+      "id": "p6",
+      "description": "Portable SSD 1TB",
+      "imageUrl": "https://images.unsplash.com/photo-1689287428295-52e64882c4f1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c3RvcmFnZSUyMGRyaXZlfGVufDB8fHx8MTc3MjEzMjE0MHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "storage drive"
+    },
+    {
+      "id": "p7",
+      "description": "Wireless charging pad",
+      "imageUrl": "https://images.unsplash.com/photo-1591290619618-904f6dd935e3?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxjaGFyZ2VyJTIwcGhvbmV8ZW58MHx8fHwxNzcyMTMyMTM5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "charger phone"
+    },
+    {
+      "id": "p8",
+      "description": "VR Headset",
+      "imageUrl": "https://images.unsplash.com/photo-1657734240343-44afa9402985?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHx2ciUyMGhlYWRzZXR8ZW58MHx8fHwxNzcyMTMyMTM5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "vr headset"
+    },
+    {
+      "id": "p9",
+      "description": "Professional DSLR Camera",
+      "imageUrl": "https://images.unsplash.com/photo-1588420635201-3a9e2a2a0a07?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjYW1lcmElMjBwaG90b2dyYXBoeXxlbnwwfHx8fDE3NzIwOTM3MDB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "camera photography"
+    },
+    {
+      "id": "p10",
+      "description": "Bluetooth Speaker",
+      "imageUrl": "https://images.unsplash.com/photo-1767808569441-56dadc688396?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxzcGVha2VyJTIwYXVkaW98ZW58MHx8fHwxNzcyMDQ3MjAwfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "speaker audio"
+    },
+    {
+      "id": "p11",
+      "description": "Laptop Stand",
+      "imageUrl": "https://images.unsplash.com/photo-1629317480826-910f729d1709?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxsYXB0b3AlMjBzdGFuZHxlbnwwfHx8fDE3NzIwMjgzNzJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "laptop stand"
+    },
+    {
+      "id": "p12",
+      "description": "USB-C Hub",
+      "imageUrl": "https://images.unsplash.com/photo-1616578273577-5d54546f4dec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHx1c2IlMjBodWJ8ZW58MHx8fHwxNzcyMTA0OTY1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "usb hub"
+    }
+  ]
 }
