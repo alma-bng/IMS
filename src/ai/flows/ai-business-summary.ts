@@ -39,7 +39,7 @@ const aiBusinessSummaryPrompt = ai.definePrompt({
 Date: {{{date}}}
 
 --- Sales Performance ---
-Total Revenue Today: $X.XX {{totalRevenueToday}}
+Total Revenue Today: KES {{totalRevenueToday}}
 Number of Transactions Today: X {{numberOfTransactionsToday}}
 {{#if topSellingProductToday}}
 Top-Selling Product Today: {{{topSellingProductToday}}}
@@ -47,7 +47,7 @@ Top-Selling Product Today: {{{topSellingProductToday}}}
 New Customers Acquired Today: X {{newCustomerCountToday}}
 
 --- Inventory Status ---
-Total Inventory Value: $X.XX {{totalInventoryValue}}
+Total Inventory Value: KES {{totalInventoryValue}}
 {{#if lowStockItems}}
 Low Stock Items: {{#each lowStockItems}} - {{{this}}}{{/each}}
 {{else}}
@@ -78,5 +78,5 @@ const aiBusinessSummaryFlow = ai.defineFlow(
   async (input) => {
     const { output } = await aiBusinessSummaryPrompt(input);
     return output!;
-  }
+  },
 );

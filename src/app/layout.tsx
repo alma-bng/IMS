@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
   title: 'IMS',
-  description: 'A comprehensive business management app to streamline inventory, sales, and operational insights.',
+  description: 'A comprehensive business management app for the Kenyan market, to streamline inventory, sales, and operational insights.',
 };
 
 export default function RootLayout({

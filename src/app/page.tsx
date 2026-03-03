@@ -35,10 +35,10 @@ export default function LandingPage() {
               <div className="flex flex-col justify-center space-y-4">
                 <div className="space-y-2">
                   <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none">
-                    The Ultimate Inventory Management System
+                    The Ultimate Inventory Management System for Kenyan Businesses
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                    Streamline your operations, from stock tracking to point-of-sale, all powered by intelligent AI insights.
+                    Streamline your operations, from stock tracking to point-of-sale, all tailored for the Kenyan market and powered by intelligent AI insights.
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
@@ -56,7 +56,7 @@ export default function LandingPage() {
                 height="400"
                 alt="Hero"
                 className="mx-auto aspect-video overflow-hidden rounded-xl object-cover sm:w-full lg:order-last"
-                data-ai-hint="warehouse inventory"
+                data-ai-hint="Kenyan market"
               />
             </div>
           </div>

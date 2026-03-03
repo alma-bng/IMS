@@ -25,7 +25,7 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard 
           title="Total Revenue" 
-          value={`$${(totalRevenue / 3).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
+          value={`KES ${(totalRevenue / 3).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
           description="+20.1% from last month" 
           icon={<DollarSign className="h-4 w-4 text-muted-foreground" />} 
         />

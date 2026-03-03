@@ -33,7 +33,7 @@ export function RecentSales() {
                   {sale.customer.email}
                 </p>
               </div>
-              <div className="ml-auto font-medium">+${sale.totalPrice.toFixed(2)}</div>
+              <div className="ml-auto font-medium">+KES {sale.totalPrice.toFixed(2)}</div>
             </div>
           ))}
         </div>

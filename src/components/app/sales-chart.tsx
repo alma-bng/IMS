@@ -62,7 +62,7 @@ export function SalesChart({ salesData }: SalesChartProps) {
               fontSize={12}
               tickLine={false}
               axisLine={false}
-              tickFormatter={(value) => `$${value}`}
+              tickFormatter={(value) => `KES ${value}`}
             />
              <Tooltip
               contentStyle={{

@@ -53,7 +53,7 @@ export default function POSPage() {
     }
     toast({
       title: "Checkout Successful",
-      description: `Charged $${cartTotal.toFixed(2)}.`,
+      description: `Charged KES ${cartTotal.toFixed(2)}.`,
     });
     setCart([]);
   };
@@ -71,7 +71,7 @@ export default function POSPage() {
               </CardHeader>
               <CardContent className="p-3 flex-1">
                 <h3 className="font-semibold text-sm truncate">{product.name}</h3>
-                <p className="text-xs text-muted-foreground">${product.price.toFixed(2)}</p>
+                <p className="text-xs text-muted-foreground">KES {product.price.toFixed(2)}</p>
               </CardContent>
               <CardFooter className="p-2">
                 <Button size="sm" className="w-full" onClick={() => addToCart(product)}>Add to Cart</Button>
@@ -98,7 +98,7 @@ export default function POSPage() {
                 <Image src={item.product.image} alt={item.product.name} width={48} height={48} className="rounded-md" />
                 <div className="flex-1">
                   <p className="font-semibold text-sm truncate">{item.product.name}</p>
-                  <p className="text-xs text-muted-foreground">${item.product.price.toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground">KES {item.product.price.toFixed(2)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
@@ -120,16 +120,16 @@ export default function POSPage() {
           <CardFooter className="flex flex-col gap-2 border-t pt-4">
             <div className="w-full flex justify-between text-sm">
               <span className="text-muted-foreground">Subtotal</span>
-              <span>${cartSubtotal.toFixed(2)}</span>
+              <span>KES {cartSubtotal.toFixed(2)}</span>
             </div>
             <div className="w-full flex justify-between text-sm">
               <span className="text-muted-foreground">Tax (8%)</span>
-              <span>${tax.toFixed(2)}</span>
+              <span>KES {tax.toFixed(2)}</span>
             </div>
             <Separator className="my-2"/>
             <div className="w-full flex justify-between font-bold text-lg">
               <span>Total</span>
-              <span>${cartTotal.toFixed(2)}</span>
+              <span>KES {cartTotal.toFixed(2)}</span>
             </div>
             <Button className="w-full mt-4" onClick={handleCheckout}>Checkout</Button>
           </CardFooter>

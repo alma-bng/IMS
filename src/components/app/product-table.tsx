@@ -115,7 +115,7 @@ export function ProductTable({ data: initialData }: ProductTableProps) {
                         {product.stock}
                     </span>
                 </TableCell>
-                <TableCell className="text-right">${product.price.toFixed(2)}</TableCell>
+                <TableCell className="text-right">KES {product.price.toFixed(2)}</TableCell>
                 <TableCell>{product.supplier}</TableCell>
                 <TableCell>
                   <DropdownMenu>
