@@ -36,7 +36,7 @@ export function SidebarNav() {
                     <path d="M20 11V20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
             </div>
-            <span className={cn("text-xl font-semibold text-foreground", "group-data-[collapsible=icon]:hidden")}>Momentum</span>
+            <span className={cn("text-xl font-semibold text-foreground", "group-data-[collapsible=icon]:hidden")}>IMS</span>
         </div>
       </SidebarHeader>
       <SidebarContent>

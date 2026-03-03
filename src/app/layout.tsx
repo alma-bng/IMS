@@ -3,7 +3,7 @@ import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: 'Momentum Analytics',
+  title: 'IMS',
   description: 'A comprehensive business management app to streamline inventory, sales, and operational insights.',
 };
 
