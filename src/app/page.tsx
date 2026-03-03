@@ -9,7 +9,7 @@ export default function LandingPage() {
       {/* Header */}
       <header className="px-4 lg:px-6 h-16 flex items-center border-b sticky top-0 z-20 bg-background/80 backdrop-blur-sm">
         <Link href="/" className="flex items-center">
-          <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={40} height={40} />
+          <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={50} height={50} />
         </Link>
         <nav className="ml-auto items-center flex gap-4 sm:gap-6">
           <Link href="#features" className="text-sm font-medium hover:underline underline-offset-4 hidden sm:block">

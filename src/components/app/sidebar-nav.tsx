@@ -31,7 +31,7 @@ export function SidebarNav() {
     <>
       <SidebarHeader>
         <div className="flex items-center justify-center p-2 group-data-[collapsible=icon]:p-1">
-            <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={40} height={40} />
+            <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={50} height={50} />
         </div>
       </SidebarHeader>
       <SidebarContent>
