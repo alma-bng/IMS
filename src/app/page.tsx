@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { BarChart, Boxes, BrainCircuit, ShoppingCart, ArrowRight } from "lucide-react";
+import { Boxes, BrainCircuit, ShoppingCart, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -8,9 +8,9 @@ export default function LandingPage() {
     <div className="flex flex-col min-h-screen bg-background text-foreground">
       {/* Header */}
       <header className="px-4 lg:px-6 h-16 flex items-center border-b sticky top-0 z-20 bg-background/80 backdrop-blur-sm">
-        <Link href="/" className="flex items-center justify-center">
-          <BarChart className="h-6 w-6 text-primary" />
-          <span className="ml-2 text-xl font-semibold">IMS</span>
+        <Link href="/" className="flex items-center justify-center gap-2">
+          <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={24} height={24} />
+          <span className="text-xl font-semibold">IMS</span>
         </Link>
         <nav className="ml-auto items-center flex gap-4 sm:gap-6">
           <Link href="#features" className="text-sm font-medium hover:underline underline-offset-4 hidden sm:block">
