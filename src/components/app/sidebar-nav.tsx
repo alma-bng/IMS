@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, BarChart } from "lucide-react";
+import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, BarChart, FileText } from "lucide-react";
 import {
   SidebarHeader,
   SidebarContent,
@@ -20,6 +20,7 @@ const navItems = [
   { href: "/inventory", icon: Boxes, label: "Inventory" },
   { href: "/pos", icon: ShoppingCart, label: "POS" },
   { href: "/reordering", icon: BrainCircuit, label: "AI Reordering" },
+  { href: "/plan", icon: FileText, label: "Project Plan" },
 ];
 
 export function SidebarNav() {
