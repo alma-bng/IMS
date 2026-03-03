@@ -11,7 +11,7 @@ const phases = [
       tasks: [
         { title: "Project Setup", completed: true, details: "Initialize Next.js project with TypeScript, Tailwind CSS, and ShadCN UI components." },
         { title: "Branding & Styling", completed: true, details: "Define the application's color palette, typography, and overall visual theme in globals.css." },
-        { title: "Landing Page Development", completed: false, details: "Design and build a responsive landing page to introduce IMS and capture user interest." },
+        { title: "Landing Page Development", completed: true, details: "Design and build a responsive landing page to introduce IMS and capture user interest." },
         { title: "Core Navigation Structure", completed: true, details: "Implement the main sidebar navigation for accessing different application modules." },
       ],
     },
