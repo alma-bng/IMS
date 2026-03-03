@@ -16,6 +16,14 @@ export const products: Product[] = [
   { id: 'prod-012', name: 'Multi-port USB-C Hub', category: 'Peripherals', stock: 130, price: 65.00, supplier: 'ConnectAll', image: 'https://picsum.photos/seed/p12/400/400' },
 ];
 
+const mockCustomers = [
+  { name: 'Olivia Martin', email: 'olivia.martin@email.com', avatar: 'https://picsum.photos/seed/c1/40/40' },
+  { name: 'Jackson Lee', email: 'jackson.lee@email.com', avatar: 'https://picsum.photos/seed/c2/40/40' },
+  { name: 'Isabella Nguyen', email: 'isabella.nguyen@email.com', avatar: 'https://picsum.photos/seed/c3/40/40' },
+  { name: 'William Kim', email: 'will@email.com', avatar: 'https://picsum.photos/seed/c4/40/40' },
+  { name: 'Sofia Davis', email: 'sofia.davis@email.com', avatar: 'https://picsum.photos/seed/c5/40/40' },
+];
+
 const generateSalesData = (): Sale[] => {
   const salesData: Sale[] = [];
   const today = new Date();
@@ -25,6 +33,7 @@ const generateSalesData = (): Sale[] => {
     for (let j = 0; j < salesForDay; j++) {
       const product = products[Math.floor(Math.random() * products.length)];
       const quantity = Math.floor(Math.random() * 3) + 1; // 1 to 3 items per sale
+      const customer = mockCustomers[Math.floor(Math.random() * mockCustomers.length)];
       salesData.push({
         id: `sale-${i}-${j}`,
         productId: product.id,
@@ -32,6 +41,7 @@ const generateSalesData = (): Sale[] => {
         date: formatISO(date),
         quantity: quantity,
         totalPrice: Number((product.price * quantity).toFixed(2)),
+        customer: customer,
       });
     }
   }

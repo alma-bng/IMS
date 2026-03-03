@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart } from "lucide-react";
+import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, BarChart } from "lucide-react";
 import {
   SidebarHeader,
   SidebarContent,
@@ -30,11 +30,7 @@ export function SidebarNav() {
       <SidebarHeader>
         <div className="flex items-center gap-3 p-2">
             <div className="p-2 bg-primary rounded-lg">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary-foreground">
-                    <path d="M4 16L9.52281 7.26049C9.80528 6.80492 10.4533 6.70273 10.8526 7.04232L14.0772 9.80504C14.2838 9.98188 14.5941 9.98188 14.8007 9.80504L20 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <path d="M4 20V8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                    <path d="M20 11V20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <BarChart className="h-6 w-6 text-primary-foreground" />
             </div>
             <span className={cn("text-xl font-semibold text-foreground", "group-data-[collapsible=icon]:hidden")}>IMS</span>
         </div>

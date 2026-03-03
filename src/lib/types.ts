@@ -15,6 +15,11 @@ export type Sale = {
   date: string; // ISO string
   quantity: number;
   totalPrice: number;
+  customer: {
+    name: string;
+    email: string;
+    avatar: string;
+  };
 };
 
 export type CartItem = {
