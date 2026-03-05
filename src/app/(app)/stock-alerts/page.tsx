@@ -43,7 +43,7 @@ export default function StockAlertsPage() {
                     <h2 className="text-3xl font-bold tracking-tight">Stock Alerts & Adjustments</h2>
                     <p className="text-muted-foreground">Monitor inventory levels and record manual stock changes for the Kenyan market.</p>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <Button>
                         <Plus className="mr-2 h-4 w-4" />
                         New Adjustment

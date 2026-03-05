@@ -20,7 +20,7 @@ export default function LoginPage() {
                                 </div>
                                 <span className="text-2xl font-bold">IMS Kenya</span>
                             </div>
-                            <h1 className="text-4xl font-bold leading-tight tracking-tighter">Smart Inventory & POS Management</h1>
+                            <h1 className="text-3xl font-bold leading-tight tracking-tighter md:text-4xl">Smart Inventory & POS Management</h1>
                             <p className="mt-4 text-primary-foreground/80 max-w-md">
                                 Empowering Kenyan businesses with real-time stock tracking, supplier management, and seamless point-of-sale solutions.
                             </p>
@@ -45,7 +45,7 @@ export default function LoginPage() {
                 <div className="bg-card text-card-foreground p-8 md:p-12 flex flex-col justify-center">
                     <div className="mx-auto w-full max-w-sm">
                         <div className="space-y-2 mb-8">
-                            <h2 className="text-3xl font-bold">Welcome Back</h2>
+                            <h2 className="text-2xl font-bold md:text-3xl">Welcome Back</h2>
                             <p className="text-muted-foreground">Please enter your credentials to access the dashboard</p>
                         </div>
 

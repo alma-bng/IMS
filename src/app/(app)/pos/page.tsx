@@ -87,53 +87,8 @@ export default function POSPage() {
 
   return (
     <div className="flex-1 p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 bg-muted/20">
-      {/* Product Grid */}
-      <div className="lg:col-span-2 space-y-6">
-        <Card>
-          <CardContent className="p-4 flex flex-wrap items-center gap-4">
-              <div className="relative flex-grow">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search products by name or SKU..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline"><Filter className="mr-2 h-4 w-4"/> Filter</Button>
-                <Button><ScanLine className="mr-2 h-4 w-4"/> Scan Item</Button>
-              </div>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-4">
-          <div className="flex gap-2 flex-wrap">
-            {categories.map(cat => (
-              <Button key={cat} variant={activeCategory === cat ? 'default' : 'outline'} onClick={() => setActiveCategory(cat)}>{cat}</Button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {filteredProducts.map(product => (
-              <Card key={product.id} className="overflow-hidden flex flex-col group cursor-pointer" onClick={() => addToCart(product)}>
-                <div className="relative">
-                  {getStockBadge(product.stock)}
-                  <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover"/>
-                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <Plus className="h-10 w-10 text-white"/>
-                  </div>
-                </div>
-                <CardContent className="p-3 flex-1 flex flex-col justify-between">
-                  <div>
-                    <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
-                    <h3 className="font-semibold text-sm truncate leading-tight">{product.name}</h3>
-                  </div>
-                  <p className="text-base font-bold text-primary mt-1">KES {product.price.toLocaleString()}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* Cart */}
-      <Card className="lg:col-span-1 flex flex-col h-fit sticky top-20">
+      <Card className="lg:col-span-1 flex flex-col h-fit sticky top-20 lg:order-last">
         <CardHeader className="flex flex-row justify-between items-center">
           <CardTitle>Current Order</CardTitle>
           <Button variant="link" className="text-destructive h-auto p-0" onClick={clearCart}>CLEAR ALL</Button>
@@ -206,6 +161,50 @@ export default function POSPage() {
             <Button className="w-full mt-4" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Complete Transaction</Button>
         </CardFooter>
       </Card>
+      {/* Product Grid */}
+      <div className="lg:col-span-2 space-y-6">
+        <Card>
+          <CardContent className="p-4 flex flex-wrap items-center gap-4">
+              <div className="relative flex-grow">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search products by name or SKU..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
+              <div className="flex gap-2">
+                <Button variant="outline"><Filter className="mr-2 h-4 w-4"/> Filter</Button>
+                <Button><ScanLine className="mr-2 h-4 w-4"/> Scan Item</Button>
+              </div>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4">
+          <div className="flex gap-2 flex-wrap">
+            {categories.map(cat => (
+              <Button key={cat} variant={activeCategory === cat ? 'default' : 'outline'} onClick={() => setActiveCategory(cat)}>{cat}</Button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {filteredProducts.map(product => (
+              <Card key={product.id} className="overflow-hidden flex flex-col group cursor-pointer" onClick={() => addToCart(product)}>
+                <div className="relative">
+                  {getStockBadge(product.stock)}
+                  <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover"/>
+                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                    <Plus className="h-10 w-10 text-white"/>
+                  </div>
+                </div>
+                <CardContent className="p-3 flex-1 flex flex-col justify-between">
+                  <div>
+                    <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+                    <h3 className="font-semibold text-sm truncate leading-tight">{product.name}</h3>
+                  </div>
+                  <p className="text-base font-bold text-primary mt-1">KES {product.price.toLocaleString()}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

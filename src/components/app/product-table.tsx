@@ -116,7 +116,7 @@ export function ProductTable({ data: initialData }: ProductTableProps) {
                 <h2 className="text-2xl font-bold tracking-tight">Product Catalog</h2>
                 <p className="text-muted-foreground">Manage your inventory levels, pricing, and product details</p>
             </div>
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline"><Download className="mr-2 h-4 w-4" /> Export CSV</Button>
                 <Button onClick={() => handleOpenDialog()}><PlusCircle className="mr-2 h-4 w-4"/> Add New Product</Button>
             </div>

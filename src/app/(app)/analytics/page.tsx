@@ -36,7 +36,7 @@ export default function AnalyticsPage() {
           <h2 className="text-3xl font-bold tracking-tight">Advanced Analytics & Sales Reports</h2>
           <p className="text-muted-foreground">Real-time performance metrics and business intelligence for your store in KES.</p>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker />
           <Button>
             <FileDown className="mr-2 h-4 w-4" />

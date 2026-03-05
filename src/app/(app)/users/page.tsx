@@ -133,7 +133,7 @@ export default function UsersPage() {
           <h2 className="text-3xl font-bold tracking-tight">User & Role Management</h2>
           <p className="text-muted-foreground">Configure staff access levels, assign roles, and manage system permissions.</p>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline">
             <UserCog className="mr-2 h-4 w-4" />
             Edit Permissions
@@ -233,7 +233,7 @@ export default function UsersPage() {
                 <div className="text-sm text-muted-foreground">
                     Showing <strong>5</strong> of <strong>24</strong> members
                 </div>
-                <div className="flex items-center space-x-1">
+                <div className="flex flex-wrap items-center justify-end gap-1">
                     <Button variant="outline" size="sm">Previous</Button>
                     <Button variant="default" size="sm">1</Button>
                     <Button variant="outline" size="sm">2</Button>
