@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -116,8 +117,8 @@ export default function POSPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className="sticky top-16 lg:top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur-sm sm:px-6">
-        <h1 className="text-xl font-semibold md:text-2xl">Point of Sale Terminal</h1>
+      <header className="sticky top-16 lg:top-0 z-10 flex h-auto min-h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur-sm sm:px-6 flex-wrap">
+        <h1 className="text-xl font-semibold md:text-2xl whitespace-nowrap">Point of Sale Terminal</h1>
         <div className="relative ml-auto flex-1 md:grow-0">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
@@ -141,13 +142,15 @@ export default function POSPage() {
       <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 lg:flex-row">
         {/* Product Grid */}
         <div className="grid flex-1 items-start gap-4 md:gap-8">
-          <div className="flex gap-2 flex-wrap">
-            {categories.map(cat => (
-              <Button key={cat} variant={activeCategory === cat ? 'default' : 'outline'} onClick={() => setActiveCategory(cat)}>{cat}</Button>
-            ))}
+          <div className="w-full overflow-x-auto pb-2 -mb-2">
+            <div className="flex gap-2 flex-nowrap">
+              {categories.map(cat => (
+                <Button key={cat} variant={activeCategory === cat ? 'default' : 'outline'} onClick={() => setActiveCategory(cat)} className="shrink-0">{cat}</Button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {filteredProducts.map(product => (
               <Card 
                 key={product.id} 
