@@ -24,6 +24,7 @@ const phases = [
           { title: "Dashboard Implementation", completed: true, details: "Develop a central dashboard with Key Performance Indicators (KPIs) for revenue, sales, and user activity." },
           { title: "Inventory Management UI", completed: true, details: "Create interfaces for viewing, adding, editing, and deleting products from the inventory." },
           { title: "Point of Sale (POS) Interface", completed: true, details: "Build a functional POS screen to handle customer transactions and manage the cart." },
+          { title: "Stock Alert System", completed: true, details: "Create a page to monitor items with low stock and view inventory adjustment history." },
           { title: "Initial Data Modeling", completed: true, details: "Define and use mock data structures for Products, Sales, and Customers." },
       ]
     },

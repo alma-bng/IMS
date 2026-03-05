@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, FileText, AreaChart, Users, Sparkles } from "lucide-react";
+import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, FileText, AreaChart, Users, Sparkles, AlertTriangle } from "lucide-react";
 import {
   SidebarHeader,
   SidebarContent,
@@ -21,6 +21,7 @@ const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/inventory", icon: Boxes, label: "Inventory" },
   { href: "/pos", icon: ShoppingCart, label: "POS Terminal" },
+  { href: "/stock-alerts", icon: AlertTriangle, label: "Stock Alerts" },
   { href: "/analytics", icon: AreaChart, label: "Analytics" },
   { href: "/assistant", icon: Sparkles, label: "Assistant" },
   { href: "/users", icon: Users, label: "Users" },
