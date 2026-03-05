@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -10,12 +9,11 @@ import { products } from "@/lib/data";
 import type { CartItem, Product } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, Filter, ScanLine, CreditCard, Smartphone, HandCoins } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, Filter, ScanLine, CreditCard, Smartphone, HandCoins, ShoppingCart } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 
 const categories = ["All Items", "Electronics", "Accessories", "Office Supplies", "Peripherals", "Gaming", "Audio", "Displays"];
 type PaymentMethod = 'CASH' | 'CARD' | 'M-PESA' | 'AIRTEL MONEY';
-
 
 export default function POSPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -25,9 +23,25 @@ export default function POSPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
 
   const addToCart = (product: Product) => {
+    if (product.stock === 0) {
+        toast({
+            variant: "destructive",
+            title: "Out of Stock",
+            description: `${product.name} is currently unavailable.`,
+        });
+        return;
+    }
     setCart(prevCart => {
       const existingItem = prevCart.find(item => item.product.id === product.id);
       if (existingItem) {
+        if (existingItem.quantity >= product.stock) {
+            toast({
+                variant: "destructive",
+                title: "Stock Limit Reached",
+                description: `You cannot add more ${product.name} than is available in stock.`,
+            });
+            return prevCart;
+        }
         return prevCart.map(item =>
           item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
         );
@@ -37,6 +51,21 @@ export default function POSPage() {
   };
 
   const updateQuantity = (productId: string, quantity: number) => {
+    const productInCart = cart.find(item => item.product.id === productId);
+    if (!productInCart) return;
+
+    const productStock = productInCart.product.stock;
+
+    if (quantity > productStock) {
+        toast({
+            variant: "destructive",
+            title: "Stock Limit Reached",
+            description: `Only ${productStock} units of ${productInCart.product.name} are available.`,
+        });
+        setCart(cart.map(item => item.product.id === productId ? { ...item, quantity: productStock } : item));
+        return;
+    }
+
     if (quantity <= 0) {
       removeFromCart(productId);
     } else {
@@ -80,131 +109,154 @@ export default function POSPage() {
   });
 
   const getStockBadge = (stock: number) => {
-    if (stock <= 0) return <Badge variant="destructive" className="absolute top-2 left-2">OUT OF STOCK</Badge>;
-    if (stock < 50) return <Badge variant="secondary" className="absolute top-2 left-2 bg-yellow-500 text-black">LOW STOCK</Badge>;
-    return <Badge className="absolute top-2 left-2 bg-green-600">IN STOCK</Badge>;
+    if (stock <= 0) return <Badge variant="destructive" className="absolute top-2 left-2 shadow-md">OUT OF STOCK</Badge>;
+    if (stock < 50) return <Badge variant="secondary" className="absolute top-2 left-2 bg-amber-500 text-black shadow-md border-amber-600">LOW STOCK</Badge>;
+    return <Badge className="absolute top-2 left-2 bg-green-600 border-green-700 shadow-md">IN STOCK</Badge>;
   }
 
   return (
-    <div className="flex-1 p-4 md:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 bg-muted/20">
-      {/* Cart */}
-      <Card className="lg:col-span-1 flex flex-col h-fit sticky top-20 lg:order-last">
-        <CardHeader className="flex flex-row justify-between items-center">
-          <CardTitle>Current Order</CardTitle>
-          <Button variant="link" className="text-destructive h-auto p-0" onClick={clearCart}>CLEAR ALL</Button>
-        </CardHeader>
-        <CardContent className="flex-1 space-y-4 overflow-y-auto max-h-[30vh]">
-          {cart.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">Your cart is empty.</p>
-          ) : (
-            cart.map(item => (
-              <div key={item.product.id} className="flex items-center gap-3">
-                <Image src={item.product.image} alt={item.product.name} width={40} height={40} className="rounded-md" />
-                <div className="flex-1">
-                  <p className="font-medium text-sm truncate">{item.product.name}</p>
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
-                      <Minus className="h-3 w-3" />
-                    </Button>
-                    <span className="text-sm">{item.quantity}</span>
-                    <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
-                      <Plus className="h-3 w-3" />
-                    </Button>
-                  </div>
-                </div>
-                <div className="text-right">
-                    <p className="font-semibold text-sm">KES {(item.product.price * item.quantity).toLocaleString()}</p>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => removeFromCart(item.product.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                </div>
-              </div>
-            ))
-          )}
-        </CardContent>
-        <CardFooter className="flex flex-col gap-2 border-t p-4">
-            <div className="flex gap-2 w-full">
-                <Input placeholder="Promo code" className="flex-grow" />
-                <Button variant="outline">Apply</Button>
-            </div>
-            <Separator className="my-2"/>
-            <div className="w-full space-y-1 text-sm">
-                <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal</span>
-                    <span>KES {cartSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                </div>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">Tax (16% VAT)</span>
-                    <span>KES {tax.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                </div>
-                 <div className="flex justify-between">
-                    <span className="text-muted-foreground">Discount</span>
-                    <span className="text-chart-2">-KES {discount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                </div>
-            </div>
-            <Separator className="my-2"/>
-            <div className="w-full flex justify-between font-bold text-lg">
-              <span>Total Payable</span>
-              <span>KES {cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-            </div>
-             <Separator className="my-2"/>
-             <div>
-                <h4 className="text-sm font-medium mb-2 text-muted-foreground">PAYMENT METHOD</h4>
-                <div className="grid grid-cols-2 gap-2">
-                    <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} onClick={() => setPaymentMethod('CASH')}> <HandCoins className="mr-2"/>CASH</Button>
-                    <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} onClick={() => setPaymentMethod('CARD')}> <CreditCard className="mr-2"/>CARD</Button>
-                    <Button variant={paymentMethod === 'M-PESA' ? 'default' : 'outline'} onClick={() => setPaymentMethod('M-PESA')}> <Smartphone className="mr-2"/>M-PESA</Button>
-                    <Button variant={paymentMethod === 'AIRTEL MONEY' ? 'default' : 'outline'} onClick={() => setPaymentMethod('AIRTEL MONEY')}> <Smartphone className="mr-2"/>AIRTEL MONEY</Button>
-                </div>
-             </div>
+    <div className="flex h-full flex-col">
+      <header className="sticky top-16 lg:top-0 z-10 flex h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur-sm sm:px-6">
+        <h1 className="text-xl font-semibold md:text-2xl">Point of Sale Terminal</h1>
+        <div className="relative ml-auto flex-1 md:grow-0">
+          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder="Search products by name or SKU..."
+            className="w-full rounded-lg bg-muted pl-8 md:w-[200px] lg:w-[320px]"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <Button variant="outline" size="sm" className="h-9 gap-1">
+          <Filter className="h-3.5 w-3.5" />
+          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Filter</span>
+        </Button>
+        <Button size="sm" className="h-9 gap-1">
+          <ScanLine className="h-3.5 w-3.5" />
+          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Scan Item</span>
+        </Button>
+      </header>
 
-            <Button className="w-full mt-4" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Complete Transaction</Button>
-        </CardFooter>
-      </Card>
-      {/* Product Grid */}
-      <div className="lg:col-span-2 space-y-6">
-        <Card>
-          <CardContent className="p-4 flex flex-wrap items-center gap-4">
-              <div className="relative flex-grow">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search products by name or SKU..." className="pl-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-              </div>
-              <div className="flex gap-2">
-                <Button variant="outline"><Filter className="mr-2 h-4 w-4"/> Filter</Button>
-                <Button><ScanLine className="mr-2 h-4 w-4"/> Scan Item</Button>
-              </div>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-4">
+      <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 lg:flex-row">
+        {/* Product Grid */}
+        <div className="grid flex-1 items-start gap-4 md:gap-8">
           <div className="flex gap-2 flex-wrap">
             {categories.map(cat => (
               <Button key={cat} variant={activeCategory === cat ? 'default' : 'outline'} onClick={() => setActiveCategory(cat)}>{cat}</Button>
             ))}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {filteredProducts.map(product => (
-              <Card key={product.id} className="overflow-hidden flex flex-col group cursor-pointer" onClick={() => addToCart(product)}>
+              <Card 
+                key={product.id} 
+                className={`overflow-hidden flex flex-col group transition-all duration-200 hover:shadow-lg hover:-translate-y-1 ${product.stock > 0 ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`} 
+                onClick={() => product.stock > 0 && addToCart(product)}
+              >
                 <div className="relative">
                   {getStockBadge(product.stock)}
                   <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover"/>
-                  <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    <Plus className="h-10 w-10 text-white"/>
-                  </div>
+                  {product.stock > 0 && (
+                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <Plus className="h-10 w-10 text-white"/>
+                    </div>
+                  )}
                 </div>
                 <CardContent className="p-3 flex-1 flex flex-col justify-between">
                   <div>
+                    <h3 className="font-semibold text-sm leading-tight line-clamp-2">{product.name}</h3>
                     <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
-                    <h3 className="font-semibold text-sm truncate leading-tight">{product.name}</h3>
                   </div>
-                  <p className="text-base font-bold text-primary mt-1">KES {product.price.toLocaleString()}</p>
+                  <p className="text-base font-bold text-primary mt-2">KES {product.price.toLocaleString()}</p>
                 </CardContent>
               </Card>
             ))}
           </div>
         </div>
-      </div>
+
+        {/* Cart */}
+        <div className="sticky top-32 h-fit lg:max-w-md xl:max-w-lg w-full">
+            <Card className="flex flex-col">
+                <CardHeader className="flex flex-row justify-between items-center p-4">
+                <CardTitle className="text-lg">Current Order</CardTitle>
+                <Button variant="link" className="text-destructive h-auto p-0" onClick={clearCart} disabled={cart.length === 0}>CLEAR ALL</Button>
+                </CardHeader>
+                <CardContent className="p-4 pt-0 flex-1 space-y-4 overflow-y-auto max-h-[calc(100vh-500px)] lg:max-h-[calc(100vh-450px)]">
+                {cart.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground py-8">
+                        <ShoppingCart className="h-12 w-12 mb-4" />
+                        <p className="font-medium">Your cart is empty.</p>
+                        <p className="text-sm">Click on a product to add it to the order.</p>
+                    </div>
+                ) : (
+                    cart.map(item => (
+                    <div key={item.product.id} className="flex items-center gap-4">
+                        <Image src={item.product.image} alt={item.product.name} width={56} height={56} className="rounded-lg" />
+                        <div className="flex-1">
+                        <p className="font-medium text-sm line-clamp-1">{item.product.name}</p>
+                        <p className="text-xs text-muted-foreground">KES {item.product.price.toLocaleString()}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
+                                <Minus className="h-3 w-3" />
+                            </Button>
+                            <span className="text-sm w-4 text-center">{item.quantity}</span>
+                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
+                                <Plus className="h-3 w-3" />
+                            </Button>
+                        </div>
+                        </div>
+                        <div className="text-right">
+                            <p className="font-semibold text-sm">KES {(item.product.price * item.quantity).toLocaleString()}</p>
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive mt-1" onClick={() => removeFromCart(item.product.id)}>
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
+                    ))
+                )}
+                </CardContent>
+                <CardFooter className="flex flex-col gap-3 border-t p-4">
+                    <div className="flex gap-2 w-full">
+                        <Input placeholder="Promo code" className="flex-grow" />
+                        <Button variant="outline">Apply</Button>
+                    </div>
+                    <Separator className="my-1"/>
+                    <div className="w-full space-y-1 text-sm">
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Subtotal</span>
+                            <span>KES {cartSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Tax (16% VAT)</span>
+                            <span>KES {tax.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-muted-foreground">Discount</span>
+                            <span className="text-chart-2">-KES {discount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                    </div>
+                    <Separator className="my-1"/>
+                    <div className="w-full flex justify-between font-bold text-lg">
+                    <span>Total Payable</span>
+                    <span>KES {cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                    <Separator className="my-1"/>
+                    <div>
+                        <h4 className="text-sm font-medium mb-2 text-muted-foreground">PAYMENT METHOD</h4>
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} onClick={() => setPaymentMethod('CASH')}> <HandCoins className="mr-2 h-4 w-4"/>CASH</Button>
+                            <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} onClick={() => setPaymentMethod('CARD')}> <CreditCard className="mr-2 h-4 w-4"/>CARD</Button>
+                            <Button variant={paymentMethod === 'M-PESA' ? 'default' : 'outline'} onClick={() => setPaymentMethod('M-PESA')}> <Smartphone className="mr-2 h-4 w-4"/>M-PESA</Button>
+                            <Button variant={paymentMethod === 'AIRTEL MONEY' ? 'default' : 'outline'} onClick={() => setPaymentMethod('AIRTEL MONEY')}> <Smartphone className="mr-2 h-4 w-4"/>AIRTEL MONEY</Button>
+                        </div>
+                    </div>
+
+                    <Button className="w-full mt-2" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Complete Transaction</Button>
+                </CardFooter>
+            </Card>
+        </div>
+      </main>
     </div>
   );
 }
