@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, FileText, AreaChart, Users, Sparkles, AlertTriangle } from "lucide-react";
+import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, FileText, AreaChart, Users, Sparkles, AlertTriangle, Truck } from "lucide-react";
 import {
   SidebarHeader,
   SidebarContent,
@@ -22,6 +22,7 @@ const navItems = [
   { href: "/inventory", icon: Boxes, label: "Inventory" },
   { href: "/pos", icon: ShoppingCart, label: "POS Terminal" },
   { href: "/stock-alerts", icon: AlertTriangle, label: "Stock Alerts" },
+  { href: "/suppliers", icon: Truck, label: "Suppliers" },
   { href: "/analytics", icon: AreaChart, label: "Analytics" },
   { href: "/assistant", icon: Sparkles, label: "Assistant" },
   { href: "/users", icon: Users, label: "Users" },
@@ -45,7 +46,7 @@ export function SidebarNav() {
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild
-                isActive={pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href))}
+                isActive={pathname.startsWith(item.href)}
                 tooltip={item.label}
               >
                 <Link href={item.href}>
