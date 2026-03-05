@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -10,8 +9,9 @@ import { products } from "@/lib/data";
 import type { CartItem, Product } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, Filter, ScanLine, CreditCard, Smartphone, HandCoins, ShoppingCart } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, Filter, ScanLine, CreditCard, Smartphone, HandCoins, ShoppingCart, Printer, CheckCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const categories = ["All Items", "Electronics", "Accessories", "Office Supplies", "Peripherals", "Gaming", "Audio", "Displays"];
 type PaymentMethod = 'CASH' | 'CARD' | 'M-PESA' | 'AIRTEL MONEY';
@@ -22,6 +22,9 @@ export default function POSPage() {
   const [activeCategory, setActiveCategory] = useState('All Items');
   const [searchTerm, setSearchTerm] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
+
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [lastCompletedOrder, setLastCompletedOrder] = useState<{ cart: CartItem[], total: number, subtotal: number, tax: number, paymentMethod: PaymentMethod } | null>(null);
 
   const addToCart = (product: Product) => {
     if (product.stock === 0) {
@@ -96,12 +99,28 @@ export default function POSPage() {
       });
       return;
     }
-    toast({
-      title: "Transaction Complete",
-      description: `Charged KES ${cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} via ${paymentMethod}.`,
+    setLastCompletedOrder({
+      cart: [...cart],
+      total: cartTotal,
+      subtotal: cartSubtotal,
+      tax: tax,
+      paymentMethod: paymentMethod,
     });
+    setIsCheckoutOpen(true);
     setCart([]);
   };
+
+  const handlePrintReceipt = () => {
+    toast({
+        title: "Printing Receipt...",
+        description: "This is a placeholder for a real print action.",
+    });
+  }
+  
+  const handleNewSale = () => {
+      setIsCheckoutOpen(false);
+      setLastCompletedOrder(null);
+  }
 
   const filteredProducts = products.filter(p => {
     const categoryMatch = activeCategory === 'All Items' || p.category === activeCategory;
@@ -116,6 +135,7 @@ export default function POSPage() {
   }
 
   return (
+    <>
     <div className="flex h-full flex-col">
       <header className="sticky top-16 lg:top-0 z-10 flex h-auto min-h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur-sm sm:px-6 flex-wrap">
         <h1 className="text-xl font-semibold md:text-2xl whitespace-nowrap">Point of Sale Terminal</h1>
@@ -261,5 +281,36 @@ export default function POSPage() {
         </div>
       </main>
     </div>
+    <Dialog open={isCheckoutOpen} onOpenChange={(open) => { if (!open) handleNewSale() }}>
+        <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
+          <DialogHeader>
+            <div className="flex flex-col items-center text-center">
+                <CheckCircle className="h-16 w-16 text-green-500 mb-4" />
+                <DialogTitle className="text-2xl">Transaction Successful</DialogTitle>
+                <DialogDescription className="mt-2">
+                    Your sale has been processed.
+                </DialogDescription>
+            </div>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="bg-muted rounded-lg p-4 text-center">
+                <p className="text-sm text-muted-foreground">TOTAL CHARGED</p>
+                <p className="text-4xl font-bold text-primary">KES {lastCompletedOrder?.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                <p className="text-sm text-muted-foreground mt-1">Paid via {lastCompletedOrder?.paymentMethod}</p>
+            </div>
+          </div>
+          <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
+            <Button variant="outline" onClick={handlePrintReceipt}>
+                <Printer className="mr-2 h-4 w-4" />
+                Print Receipt
+            </Button>
+            <Button onClick={handleNewSale}>
+                <Plus className="mr-2 h-4 w-4" />
+                New Sale
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
