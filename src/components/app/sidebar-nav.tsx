@@ -25,7 +25,7 @@ const navItems = [
   { href: "/suppliers", icon: Truck, label: "Suppliers" },
   { href: "/analytics", icon: AreaChart, label: "Analytics" },
   { href: "/assistant", icon: Sparkles, label: "Assistant" },
-  { href: "/users", icon: Users, label: "Users" },
+  { href: "/users", icon: Users, label: "Staff Management" },
   { href: "/reordering", icon: BrainCircuit, label: "Smart Reordering" },
   { href: "/plan", icon: FileText, label: "Project Plan" },
 ];
