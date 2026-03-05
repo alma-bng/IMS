@@ -83,8 +83,9 @@ export default function LoginPage() {
                                             </div>
                                         </SelectTrigger>
                                         <SelectContent>
+                                            <SelectItem value="super_admin">Super Admin</SelectItem>
                                             <SelectItem value="admin">Admin</SelectItem>
-                                            <SelectItem value="manager">Inventory Manager</SelectItem>
+                                            <SelectItem value="inventory_manager">Inventory Manager</SelectItem>
                                             <SelectItem value="cashier">Cashier</SelectItem>
                                             <SelectItem value="finance">Finance</SelectItem>
                                         </SelectContent>
