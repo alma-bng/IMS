@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from 'react';
@@ -15,9 +14,15 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useCollection, useFirestore, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking, useAuth } from "@/firebase";
 import { collection, doc, serverTimestamp, increment } from "firebase/firestore";
 import { Skeleton } from '@/components/ui/skeleton';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const categories = ["All Items", "Electronics", "Accessories", "Office Supplies", "Peripherals", "Gaming", "Audio", "Displays"];
 type PaymentMethod = 'CASH' | 'CARD' | 'M-PESA' | 'AIRTEL MONEY';
+
+const getImageHint = (imageUrl: string) => {
+    const image = PlaceHolderImages.find(p => p.imageUrl === imageUrl);
+    return image ? image.imageHint : 'product';
+};
 
 export default function POSPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -225,7 +230,7 @@ export default function POSPage() {
                 >
                   <div className="relative">
                     {getStockBadge(product.stock)}
-                    <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover"/>
+                    <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover" data-ai-hint={getImageHint(product.image)} />
                     {product.stock > 0 && (
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                         <Plus className="h-10 w-10 text-white"/>
@@ -262,7 +267,7 @@ export default function POSPage() {
                 ) : (
                     cart.map(item => (
                     <div key={item.product.id} className="flex items-center gap-4">
-                        <Image src={item.product.image} alt={item.product.name} width={56} height={56} className="rounded-lg object-cover" />
+                        <Image src={item.product.image} alt={item.product.name} width={56} height={56} className="rounded-lg object-cover" data-ai-hint={getImageHint(item.product.image)} />
                         <div className="flex-1">
                         <p className="font-medium text-sm line-clamp-1">{item.product.name}</p>
                         <p className="text-xs text-muted-foreground">KES {item.product.price.toLocaleString()}</p>

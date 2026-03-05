@@ -36,6 +36,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 import { collection, doc, serverTimestamp } from "firebase/firestore";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 interface ProductTableProps {
   data: Product[];
@@ -50,6 +51,11 @@ const getStatusBadge = (stock: number) => {
     }
     return <Badge className="bg-green-100 text-green-600 border-green-200 hover:bg-green-100 font-medium">In Stock</Badge>
 }
+
+const getImageHint = (imageUrl: string) => {
+    const image = PlaceHolderImages.find(p => p.imageUrl === imageUrl);
+    return image ? image.imageHint : 'product';
+};
 
 export function ProductTable({ data }: ProductTableProps) {
   const firestore = useFirestore();
@@ -94,9 +100,10 @@ export function ProductTable({ data }: ProductTableProps) {
       toast({ title: "Product Updated", description: `${productData.name} has been successfully updated.` });
     } else {
       const collectionRef = collection(firestore, "products");
+      const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
       addDocumentNonBlocking(collectionRef, {
         ...productData,
-        image: `https://picsum.photos/seed/${productData.sku}/400/400`,
+        image: randomImage.imageUrl,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -190,7 +197,7 @@ export function ProductTable({ data }: ProductTableProps) {
                             <TableCell className="font-medium">
                                 <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 bg-muted rounded-md flex items-center justify-center p-1">
-                                        <Image src={product.image} alt={product.name} width={32} height={32} className="rounded-sm object-contain" />
+                                        <Image src={product.image} alt={product.name} width={32} height={32} className="rounded-sm object-contain" data-ai-hint={getImageHint(product.image)} />
                                     </div>
                                     <span>{product.name}</span>
                                 </div>
