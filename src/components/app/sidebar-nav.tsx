@@ -1,9 +1,8 @@
-
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, FileText, AreaChart } from "lucide-react";
+import { BrainCircuit, Boxes, LayoutDashboard, ShoppingCart, FileText, AreaChart, Users } from "lucide-react";
 import {
   SidebarHeader,
   SidebarContent,
@@ -20,8 +19,9 @@ import Image from "next/image";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/inventory", icon: Boxes, label: "Inventory" },
-  { href: "/pos", icon: ShoppingCart, label: "POS" },
+  { href: "/pos", icon: ShoppingCart, label: "Sales" },
   { href: "/analytics", icon: AreaChart, label: "Analytics" },
+  { href: "/users", icon: Users, label: "Users" },
   { href: "/reordering", icon: BrainCircuit, label: "AI Reordering" },
   { href: "/plan", icon: FileText, label: "Project Plan" },
 ];
