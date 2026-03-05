@@ -31,7 +31,7 @@ export function SidebarNav() {
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth.auth);
+      await signOut(auth);
       toast({ title: 'Signed Out', description: 'You have been successfully signed out.' });
       router.push('/login');
     } catch (error: any) {
