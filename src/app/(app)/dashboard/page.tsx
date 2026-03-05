@@ -1,6 +1,6 @@
 
 import { KpiCard } from "@/components/app/kpi-card";
-import { SalesChart } from "@/components/app/sales-chart";
+import { ProductPerformanceChart } from "@/components/app/product-performance-chart";
 import { sales } from "@/lib/data";
 import { DollarSign, Users, CreditCard, Activity, Download } from "lucide-react";
 import { DateRangePicker } from "@/components/app/date-range-picker";
@@ -51,7 +51,7 @@ export default function DashboardPage() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <div className="col-span-4">
-          <SalesChart salesData={sales} />
+          <ProductPerformanceChart salesData={sales} />
         </div>
         <div className="col-span-4 lg:col-span-3">
           <RecentSales />
