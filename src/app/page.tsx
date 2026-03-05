@@ -9,7 +9,7 @@ export default function LandingPage() {
       {/* Header */}
       <header className="px-4 lg:px-6 h-16 flex items-center border-b sticky top-0 z-20 bg-background/80 backdrop-blur-sm">
         <Link href="/" className="flex items-center">
-          <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={50} height={50} />
+          <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={80} height={80} />
         </Link>
         <nav className="ml-auto items-center flex gap-4 sm:gap-6">
           <Link href="#features" className="text-sm font-medium hover:underline underline-offset-4 hidden sm:block">
@@ -19,10 +19,10 @@ export default function LandingPage() {
             Pricing
           </Link>
           <Button asChild variant="outline">
-            <Link href="/dashboard">Sign In</Link>
+            <Link href="/login">Sign In</Link>
           </Button>
           <Button asChild>
-            <Link href="/dashboard">Get Started</Link>
+            <Link href="/login">Get Started</Link>
           </Button>
         </nav>
       </header>
@@ -43,7 +43,7 @@ export default function LandingPage() {
                 </div>
                 <div className="flex flex-col gap-2 min-[400px]:flex-row">
                   <Button asChild size="lg">
-                    <Link href="/dashboard">
+                    <Link href="/login">
                       Get Started Free
                       <ArrowRight className="ml-2 h-5 w-5" />
                     </Link>
@@ -117,7 +117,7 @@ export default function LandingPage() {
                 </div>
                 <div className="mx-auto w-full max-w-sm space-y-2">
                      <Button asChild size="lg" className="w-full">
-                        <Link href="/dashboard">
+                        <Link href="/login">
                           Start Your Free Trial
                         </Link>
                       </Button>
