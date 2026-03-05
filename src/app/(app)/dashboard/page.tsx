@@ -1,3 +1,4 @@
+
 import { KpiCard } from "@/components/app/kpi-card";
 import { SalesChart } from "@/components/app/sales-chart";
 import { sales } from "@/lib/data";

@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Provides an AI-generated daily summary of sales performance, inventory status, and key operational insights.

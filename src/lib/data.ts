@@ -1,3 +1,4 @@
+
 import type { Product, Sale } from '@/lib/types';
 import { subDays, formatISO } from 'date-fns';
 
