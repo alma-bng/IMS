@@ -1,5 +1,6 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { ReactNode } from "react";
 
 type KpiCardProps = {
@@ -7,9 +8,10 @@ type KpiCardProps = {
   value: string;
   description: ReactNode;
   icon: ReactNode;
+  isLoading?: boolean;
 };
 
-export function KpiCard({ title, value, description, icon }: KpiCardProps) {
+export function KpiCard({ title, value, description, icon, isLoading }: KpiCardProps) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -17,8 +19,17 @@ export function KpiCard({ title, value, description, icon }: KpiCardProps) {
         {icon}
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        <p className="text-xs text-muted-foreground">{description}</p>
+        {isLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        ) : (
+          <>
+            <div className="text-2xl font-bold">{value}</div>
+            <p className="text-xs text-muted-foreground">{description}</p>
+          </>
+        )}
       </CardContent>
     </Card>
   );

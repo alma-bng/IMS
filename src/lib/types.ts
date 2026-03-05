@@ -8,20 +8,19 @@ export type Product = {
   price: number;
   supplier: string;
   image: string;
+  createdAt?: any;
+  updatedAt?: any;
 };
 
 export type Sale = {
   id: string;
   productId: string;
   productName: string;
-  date: string; // ISO string
+  date?: string; // Kept for compatibility, but prefer createdAt
   quantity: number;
   totalPrice: number;
-  customer: {
-    name: string;
-    email: string;
-    avatar: string;
-  };
+  userId: string;
+  createdAt: any;
 };
 
 export type CartItem = {

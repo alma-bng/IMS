@@ -14,17 +14,24 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
     
-    function getUserProfile() {
-      return get(/databases/$(database)/documents/userProfiles/$(request.auth.uid));
+    function getUserProfile(userId) {
+      return get(/databases/$(database)/documents/userProfiles/$(userId));
     }
 
     function getUserRole() {
-      return getUserProfile().data.role;
+      return getUserProfile(request.auth.uid).data.role;
+    }
+
+    function hasRole(role) {
+      return getUserRole() == role;
+    }
+
+    function hasAnyRole(roles) {
+      return getUserRole() in roles;
     }
 
     function isAdmin() {
-        let role = getUserRole();
-        return isSignedIn() && (role == 'admin' || role == 'super_admin');
+      return hasAnyRole(['admin', 'super_admin']);
     }
     
     function isCreatingOwnProfile(userId) {
@@ -45,6 +52,23 @@ service cloud.firestore {
       allow create: if isCreatingOwnProfile(userId);
       allow update: if isOwner(userId) && isUpdatingOwnProfile();
       allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // ----------------------------------------------------------------
+    // Collection Rules: products
+    // ----------------------------------------------------------------
+    match /products/{productId} {
+      allow read: if isSignedIn();
+      allow create: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
+      allow update, delete: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
+    }
+
+    // ----------------------------------------------------------------
+    // Collection Rules: sales
+    // ----------------------------------------------------------------
+    match /sales/{saleId} {
+      allow list, get: if hasAnyRole(['admin', 'super_admin', 'finance']);
+      allow create: if hasAnyRole(['admin', 'super_admin', 'cashier']);
     }
   }
 }

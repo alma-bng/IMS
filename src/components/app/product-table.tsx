@@ -27,7 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Search, ListFilter, Pencil, Download } from "lucide-react";
+import { PlusCircle, Search, ListFilter, Pencil, Download, Trash2 } from "lucide-react";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
@@ -35,6 +35,8 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { useFirestore, addDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
+import { collection, doc, serverTimestamp } from "firebase/firestore";
 
 interface ProductTableProps {
   data: Product[];
@@ -50,29 +52,14 @@ const getStatusBadge = (stock: number) => {
     return <Badge className="bg-green-100 text-green-600 border-green-200 hover:bg-green-100 font-medium">In Stock</Badge>
 }
 
-export function ProductTable({ data: initialData }: ProductTableProps) {
-  const [data, setData] = React.useState<Product[]>(initialData);
+export function ProductTable({ data }: ProductTableProps) {
+  const firestore = useFirestore();
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(null);
   const { toast } = useToast();
-  
-  const displayData = [
-      { id: 'prod-006', sku: 'SW-502-BLK', name: 'Smartwatch Gen 5', category: 'Electronics', stock: 124, price: 299.00, supplier: 'TechGear', image: 'https://picsum.photos/seed/p2/40/40' },
-      { id: 'prod-custom-1', sku: 'SH-110-RED', name: 'Aero Running Shoes', category: 'Apparel', stock: 8, price: 85.50, supplier: 'FootWorks', image: 'https://picsum.photos/seed/shoes/40/40' },
-      { id: 'prod-custom-2', sku: 'FN-334-WHT', name: 'Ergo Office Chair', category: 'Furniture', stock: 42, price: 450.00, supplier: 'OfficeMax', image: 'https://picsum.photos/seed/p5/40/40' },
-      { id: 'prod-001', sku: 'EL-900-PRM', name: 'Premium Headphones', category: 'Electronics', stock: 0, price: 199.99, supplier: 'TechConnect', image: 'https://picsum.photos/seed/p1/40/40' },
-      { id: 'prod-custom-3', sku: 'EL-550-WHT', name: 'Phone X Pro', category: 'Electronics', stock: 15, price: 999.00, supplier: 'GadgetCo', image: 'https://picsum.photos/seed/phone/40/40' },
-  ];
 
-  const handleOpenDialog = (product?: Product | (typeof displayData)[0]) => {
-    // This is a temporary workaround to make the dialog work with the mock data
-    const productData = product ? {
-        ...product,
-        id: product.id || '',
-        image: product.image || '',
-        supplier: product.supplier || '',
-    } : null
-    setEditingProduct(productData as Product | null);
+  const handleOpenDialog = (product?: Product) => {
+    setEditingProduct(product || null);
     setIsDialogOpen(true);
   };
 
@@ -83,31 +70,44 @@ export function ProductTable({ data: initialData }: ProductTableProps) {
   
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!firestore) return;
+
     const formData = new FormData(event.currentTarget);
-    const newProductData = Object.fromEntries(formData.entries()) as Omit<Product, 'id' | 'image' | 'price' | 'stock'> & { id?: string, price: string, stock: string };
+    const productData = {
+      name: formData.get('name') as string,
+      sku: formData.get('sku') as string,
+      category: formData.get('category') as string,
+      stock: Number(formData.get('stock')),
+      price: Number(formData.get('price')),
+      supplier: formData.get('supplier') as string,
+    };
 
     if (editingProduct) {
-      const updatedProduct: Product = { 
-          ...editingProduct, 
-          ...newProductData, 
-          price: Number(newProductData.price), 
-          stock: Number(newProductData.stock),
-      };
-      setData(data.map(p => p.id === editingProduct.id ? updatedProduct : p));
-      toast({ title: "Product Updated", description: `${updatedProduct.name} has been successfully updated.` });
+      const docRef = doc(firestore, "products", editingProduct.id);
+      updateDocumentNonBlocking(docRef, {
+        ...productData,
+        updatedAt: serverTimestamp(),
+      });
+      toast({ title: "Product Updated", description: `${productData.name} has been successfully updated.` });
     } else {
-      const newProduct: Product = { 
-        ...newProductData, 
-        id: `prod-${Date.now()}`, 
-        image: 'https://picsum.photos/seed/new/400/400', 
-        price: Number(newProductData.price), 
-        stock: Number(newProductData.stock),
-      };
-      setData([newProduct, ...data]);
-      toast({ title: "Product Added", description: `${newProduct.name} has been successfully added.` });
+      const collectionRef = collection(firestore, "products");
+      addDocumentNonBlocking(collectionRef, {
+        ...productData,
+        image: `https://picsum.photos/seed/${productData.sku}/400/400`,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      toast({ title: "Product Added", description: `${productData.name} has been successfully added.` });
     }
     handleCloseDialog();
   };
+
+  const handleDelete = (productId: string) => {
+      if (!firestore) return;
+      const docRef = doc(firestore, "products", productId);
+      deleteDocumentNonBlocking(docRef);
+      toast({ title: "Product Deleted", description: "The product has been removed from the inventory." });
+  }
 
   return (
     <div className="space-y-4">
@@ -167,7 +167,7 @@ export function ProductTable({ data: initialData }: ProductTableProps) {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {displayData.map((product) => (
+                        {data.map((product) => (
                         <TableRow key={product.id}>
                             <TableCell className="font-medium">
                                 <div className="flex items-center gap-3">
@@ -186,22 +186,20 @@ export function ProductTable({ data: initialData }: ProductTableProps) {
                                 <Button variant="ghost" size="icon" onClick={() => handleOpenDialog(product)}>
                                     <Pencil className="h-4 w-4" />
                                 </Button>
+                                <Button variant="ghost" size="icon" onClick={() => handleDelete(product.id)}>
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                </Button>
                             </TableCell>
                         </TableRow>
                         ))}
                     </TableBody>
                 </Table>
             </CardContent>
-            <CardFooter className="justify-between">
+            <CardFooter className="justify-between pt-4">
                 <div className="text-sm text-muted-foreground">
-                    Showing <strong>5</strong> of <strong>1,248</strong> products
+                    Showing <strong>{data.length}</strong> of <strong>{data.length}</strong> products
                 </div>
-                <div className="flex items-center space-x-1">
-                    <Button variant="outline" size="sm">Previous</Button>
-                    <Button variant="default" size="sm">1</Button>
-                    <Button variant="outline" size="sm">2</Button>
-                    <Button variant="outline" size="sm">Next</Button>
-                </div>
+                {/* Pagination can be added later */}
             </CardFooter>
         </Card>
 

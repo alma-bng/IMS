@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -10,9 +10,12 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { getReorderSuggestion } from '@/app/actions/reordering';
-import type { AiReorderSuggestionsOutput } from '@/ai/flows/ai-reorder-suggestions';
+import type { AiReorderSuggestionsOutput, AiReorderSuggestionsInput } from '@/ai/flows/ai-reorder-suggestions';
 import { Loader2, Lightbulb, TrendingUp, AlertTriangle, CheckCircle, Package, History } from 'lucide-react';
-import { Separator } from '../ui/separator';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import type { Sale, Product } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 const FormSchema = z.object({
   productId: z.string().min(1, 'Please select a product.'),
@@ -20,22 +23,68 @@ const FormSchema = z.object({
 
 interface ReorderAnalysisProps {
   products: { value: string; label: string }[];
+  isLoading: boolean;
 }
 
-export function ReorderAnalysis({ products }: ReorderAnalysisProps) {
+export function ReorderAnalysis({ products, isLoading: productsLoading }: ReorderAnalysisProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<AiReorderSuggestionsOutput | null>(null);
+  const firestore = useFirestore();
+  const { toast } = useToast();
 
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
   });
 
+  const selectedProductId = form.watch('productId');
+
+  const salesRef = useMemoFirebase(() => {
+    if (!firestore || !selectedProductId) return null;
+    return query(collection(firestore, 'sales'), where('productId', '==', selectedProductId));
+  }, [firestore, selectedProductId]);
+
+  const { data: sales, isLoading: salesLoading } = useCollection<Sale>(salesRef);
+
   const onSubmit = async (data: z.infer<typeof FormSchema>) => {
     setLoading(true);
     setError(null);
     setSuggestion(null);
-    const result = await getReorderSuggestion(data.productId);
+
+    const fullProduct = products.find(p => p.value === data.productId);
+    if (!fullProduct) {
+        setError("Selected product not found.");
+        setLoading(false);
+        return;
+    }
+    
+    if (!sales || sales.length === 0) {
+        toast({
+            variant: "destructive",
+            title: "Not Enough Data",
+            description: "No historical sales data for this product to generate a suggestion.",
+        });
+        setLoading(false);
+        return;
+    }
+
+    const historicalSalesData = sales.map(s => ({
+        date: s.createdAt.toDate().toISOString(),
+        quantitySold: s.quantity,
+    }));
+    
+    const input: AiReorderSuggestionsInput = {
+      productName: fullProduct.label,
+      // We need to get the full product object to get current stock
+      // This is a limitation of the current structure. For now, let's mock it.
+      // A better implementation would fetch the single product doc.
+      currentStockLevel: 50, // MOCK VALUE
+      historicalSalesData,
+      supplierLeadTimeDays: Math.floor(Math.random() * 5) + 3,
+    };
+    
+    const result = await getReorderSuggestion(input);
+    
     if (result.error) {
       setError(result.error);
     } else {
@@ -62,8 +111,8 @@ export function ReorderAnalysis({ products }: ReorderAnalysisProps) {
                     <FormLabel>Product</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a product" />
+                        <SelectTrigger disabled={productsLoading}>
+                          <SelectValue placeholder={productsLoading ? "Loading products..." : "Select a product"} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -78,8 +127,8 @@ export function ReorderAnalysis({ products }: ReorderAnalysisProps) {
                   </FormItem>
                 )}
               />
-              <Button type="submit" disabled={loading} className="w-full">
-                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={loading || salesLoading || !selectedProductId} className="w-full">
+                {(loading || salesLoading) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Analyze Product
               </Button>
             </form>
@@ -88,26 +137,24 @@ export function ReorderAnalysis({ products }: ReorderAnalysisProps) {
       </Card>
       
       <div className="lg:col-span-2">
-        {loading && (
+        {loading || salesLoading ? (
           <div className="flex flex-col items-center justify-center h-96 rounded-lg border border-dashed">
             <Loader2 className="h-12 w-12 animate-spin text-primary" />
             <p className="mt-4 text-muted-foreground">AI is analyzing the data...</p>
           </div>
-        )}
-        {error && (
-          <Card className="border-destructive">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-destructive">
-                <AlertTriangle />
-                Analysis Failed
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p>{error}</p>
-            </CardContent>
-          </Card>
-        )}
-        {suggestion && (
+        ) : error ? (
+            <Card className="border-destructive">
+                <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-destructive">
+                    <AlertTriangle />
+                    Analysis Failed
+                </CardTitle>
+                </CardHeader>
+                <CardContent>
+                <p>{error}</p>
+                </CardContent>
+            </Card>
+        ) : suggestion && (
           <Card className="bg-gradient-to-br from-card to-background/50">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">

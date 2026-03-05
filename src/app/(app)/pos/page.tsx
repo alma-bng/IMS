@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from 'react';
@@ -5,13 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { products } from "@/lib/data";
 import type { CartItem, Product } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
 import { Plus, Minus, Trash2, Search, Filter, ScanLine, CreditCard, Smartphone, HandCoins, ShoppingCart, Printer, CheckCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useCollection, useFirestore, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking, useAuth } from "@/firebase";
+import { collection, doc, serverTimestamp, increment } from "firebase/firestore";
+import { Skeleton } from '@/components/ui/skeleton';
 
 const categories = ["All Items", "Electronics", "Accessories", "Office Supplies", "Peripherals", "Gaming", "Audio", "Displays"];
 type PaymentMethod = 'CASH' | 'CARD' | 'M-PESA' | 'AIRTEL MONEY';
@@ -24,7 +27,17 @@ export default function POSPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [lastCompletedOrder, setLastCompletedOrder] = useState<{ cart: CartItem[], total: number, subtotal: number, tax: number, paymentMethod: PaymentMethod } | null>(null);
+  const [lastCompletedOrder, setLastCompletedOrder] = useState<{ cart: CartItem[], total: number, paymentMethod: PaymentMethod } | null>(null);
+
+  const firestore = useFirestore();
+  const { user } = useAuth();
+
+  const productsRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'products');
+  }, [firestore]);
+
+  const { data: products, isLoading: productsLoading } = useCollection<Product>(productsRef);
 
   const addToCart = (product: Product) => {
     if (product.stock === 0) {
@@ -91,7 +104,7 @@ export default function POSPage() {
   const cartTotal = cartSubtotal + tax - discount;
 
   const handleCheckout = () => {
-    if (cart.length === 0) {
+    if (cart.length === 0 || !firestore || !user) {
       toast({
         variant: "destructive",
         title: "Empty Cart",
@@ -99,11 +112,32 @@ export default function POSPage() {
       });
       return;
     }
+
+    const salesCollectionRef = collection(firestore, "sales");
+
+    // Process each item in the cart
+    cart.forEach(item => {
+      // 1. Create a sale document
+      const saleData = {
+        productId: item.product.id,
+        productName: item.product.name,
+        quantity: item.quantity,
+        totalPrice: item.product.price * item.quantity,
+        userId: user.uid,
+        createdAt: serverTimestamp(),
+      };
+      addDocumentNonBlocking(salesCollectionRef, saleData);
+
+      // 2. Decrement product stock
+      const productDocRef = doc(firestore, "products", item.product.id);
+      updateDocumentNonBlocking(productDocRef, {
+        stock: increment(-item.quantity)
+      });
+    });
+
     setLastCompletedOrder({
       cart: [...cart],
       total: cartTotal,
-      subtotal: cartSubtotal,
-      tax: tax,
       paymentMethod: paymentMethod,
     });
     setIsCheckoutOpen(true);
@@ -122,7 +156,7 @@ export default function POSPage() {
       setLastCompletedOrder(null);
   }
 
-  const filteredProducts = products.filter(p => {
+  const filteredProducts = (products || []).filter(p => {
     const categoryMatch = activeCategory === 'All Items' || p.category === activeCategory;
     const searchMatch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.sku.toLowerCase().includes(searchTerm.toLowerCase());
     return categoryMatch && searchMatch;
@@ -130,7 +164,7 @@ export default function POSPage() {
 
   const getStockBadge = (stock: number) => {
     if (stock <= 0) return <Badge variant="destructive" className="absolute top-2 left-2 shadow-md">OUT OF STOCK</Badge>;
-    if (stock < 50) return <Badge variant="secondary" className="absolute top-2 left-2 bg-amber-500 text-black shadow-md border-amber-600">LOW STOCK</Badge>;
+    if (stock < 10) return <Badge variant="secondary" className="absolute top-2 left-2 bg-amber-500 text-black shadow-md border-amber-600">LOW STOCK</Badge>;
     return <Badge className="absolute top-2 left-2 bg-green-600 border-green-700 shadow-md">IN STOCK</Badge>;
   }
 
@@ -171,30 +205,43 @@ export default function POSPage() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {filteredProducts.map(product => (
-              <Card 
-                key={product.id} 
-                className={`overflow-hidden flex flex-col group transition-all duration-200 hover:shadow-lg hover:-translate-y-1 ${product.stock > 0 ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`} 
-                onClick={() => product.stock > 0 && addToCart(product)}
-              >
-                <div className="relative">
-                  {getStockBadge(product.stock)}
-                  <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover"/>
-                  {product.stock > 0 && (
-                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                      <Plus className="h-10 w-10 text-white"/>
-                    </div>
-                  )}
-                </div>
-                <CardContent className="p-3 flex-1 flex flex-col justify-between">
-                  <div>
-                    <h3 className="font-semibold text-sm leading-tight line-clamp-2">{product.name}</h3>
-                    <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+            {productsLoading ? (
+              [...Array(10)].map((_, i) => (
+                  <Card key={i} className="overflow-hidden flex flex-col">
+                      <Skeleton className="w-full h-auto aspect-square"/>
+                      <CardContent className="p-3 flex-1 flex flex-col justify-between">
+                          <Skeleton className="h-4 w-3/4 mb-1" />
+                          <Skeleton className="h-3 w-1/2" />
+                          <Skeleton className="h-5 w-1/3 mt-2" />
+                      </CardContent>
+                  </Card>
+              ))
+            ) : (
+              filteredProducts.map(product => (
+                <Card 
+                  key={product.id} 
+                  className={`overflow-hidden flex flex-col group transition-all duration-200 hover:shadow-lg hover:-translate-y-1 ${product.stock > 0 ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`} 
+                  onClick={() => product.stock > 0 && addToCart(product)}
+                >
+                  <div className="relative">
+                    {getStockBadge(product.stock)}
+                    <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover"/>
+                    {product.stock > 0 && (
+                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                        <Plus className="h-10 w-10 text-white"/>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-base font-bold text-primary mt-2">KES {product.price.toLocaleString()}</p>
-                </CardContent>
-              </Card>
-            ))}
+                  <CardContent className="p-3 flex-1 flex flex-col justify-between">
+                    <div>
+                      <h3 className="font-semibold text-sm leading-tight line-clamp-2">{product.name}</h3>
+                      <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+                    </div>
+                    <p className="text-base font-bold text-primary mt-2">KES {product.price.toLocaleString()}</p>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </div>
 
@@ -215,7 +262,7 @@ export default function POSPage() {
                 ) : (
                     cart.map(item => (
                     <div key={item.product.id} className="flex items-center gap-4">
-                        <Image src={item.product.image} alt={item.product.name} width={56} height={56} className="rounded-lg" />
+                        <Image src={item.product.image} alt={item.product.name} width={56} height={56} className="rounded-lg object-cover" />
                         <div className="flex-1">
                         <p className="font-medium text-sm line-clamp-1">{item.product.name}</p>
                         <p className="text-xs text-muted-foreground">KES {item.product.price.toLocaleString()}</p>

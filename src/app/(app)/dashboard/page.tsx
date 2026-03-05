@@ -1,15 +1,29 @@
 
+'use client';
+
 import { KpiCard } from "@/components/app/kpi-card";
 import { ProductPerformanceChart } from "@/components/app/product-performance-chart";
-import { sales } from "@/lib/data";
 import { DollarSign, Users, CreditCard, Activity, Download } from "lucide-react";
 import { DateRangePicker } from "@/components/app/date-range-picker";
 import { RecentSales } from "@/components/app/recent-sales";
 import { Button } from "@/components/ui/button";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy } from "firebase/firestore";
+import type { Sale } from "@/lib/types";
 
 export default function DashboardPage() {
-  const totalRevenue = sales.reduce((sum, sale) => sum + sale.totalPrice, 0);
-  const totalSales = sales.length;
+  const firestore = useFirestore();
+  
+  const salesRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    // Query for all sales, ordered by creation date
+    return query(collection(firestore, "sales"), orderBy("createdAt", "desc"));
+  }, [firestore]);
+
+  const { data: sales, isLoading: salesLoading } = useCollection<Sale>(salesRef);
+
+  const totalRevenue = sales ? sales.reduce((sum, sale) => sum + sale.totalPrice, 0) : 0;
+  const totalSales = sales ? sales.length : 0;
 
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
@@ -26,9 +40,10 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard 
           title="Total Revenue" 
-          value={`KES ${(totalRevenue / 3).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
+          value={`KES ${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
           description="+20.1% from last month" 
           icon={<DollarSign className="h-4 w-4 text-muted-foreground" />} 
+          isLoading={salesLoading}
         />
         <KpiCard 
           title="Subscriptions" 
@@ -38,9 +53,10 @@ export default function DashboardPage() {
         />
         <KpiCard 
           title="Sales" 
-          value={`+${Math.round(totalSales / 3).toLocaleString()}`} 
+          value={`+${totalSales.toLocaleString()}`} 
           description="+19% from last month" 
-          icon={<CreditCard className="h-4 w-4 text-muted-foreground" />} 
+          icon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
+          isLoading={salesLoading} 
         />
         <KpiCard 
           title="Active Now" 
@@ -51,10 +67,10 @@ export default function DashboardPage() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <div className="col-span-4">
-          <ProductPerformanceChart salesData={sales} />
+          <ProductPerformanceChart salesData={sales || []} isLoading={salesLoading} />
         </div>
         <div className="col-span-4 lg:col-span-3">
-          <RecentSales />
+          <RecentSales salesData={sales || []} isLoading={salesLoading} />
         </div>
       </div>
     </div>
