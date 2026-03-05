@@ -3,18 +3,18 @@ import type { Product, Sale } from '@/lib/types';
 import { subDays, formatISO } from 'date-fns';
 
 export const products: Product[] = [
-  { id: 'prod-001', name: 'Wireless Headphones', category: 'Electronics', stock: 120, price: 99.99, supplier: 'AudioMax Inc.', image: 'https://picsum.photos/seed/p1/400/400' },
-  { id: 'prod-002', name: 'Smartwatch Series 7', category: 'Wearables', stock: 75, price: 399.00, supplier: 'TechGear', image: 'https://picsum.photos/seed/p2/400/400' },
-  { id: 'prod-003', name: 'Mechanical Keyboard', category: 'Peripherals', stock: 90, price: 129.50, supplier: 'ClickyKeys Co.', image: 'https://picsum.photos/seed/p3/400/400' },
-  { id: 'prod-004', name: '27" 4K Monitor', category: 'Displays', stock: 45, price: 349.99, supplier: 'Vision Displays', image: 'https://picsum.photos/seed/p4/400/400' },
-  { id: 'prod-005', name: 'Ergonomic Office Chair', category: 'Furniture', stock: 30, price: 275.00, supplier: 'Comfort Seating', image: 'https://picsum.photos/seed/p5/400/400' },
-  { id: 'prod-006', name: '1TB Portable SSD', category: 'Storage', stock: 150, price: 89.99, supplier: 'DataSafe', image: 'https://picsum.photos/seed/p6/400/400' },
-  { id: 'prod-007', name: 'Wireless Charging Pad', category: 'Accessories', stock: 200, price: 29.99, supplier: 'PowerUp', image: 'https://picsum.photos/seed/p7/400/400' },
-  { id: 'prod-008', name: 'VR Headset Pro', category: 'Gaming', stock: 40, price: 499.00, supplier: 'RealityVerse', image: 'https://picsum.photos/seed/p8/400/400' },
-  { id: 'prod-009', name: 'DSLR Camera Kit', category: 'Cameras', stock: 25, price: 899.99, supplier: 'PhotoPro', image: 'https://picsum.photos/seed/p9/400/400' },
-  { id: 'prod-010', name: 'Bluetooth Speaker', category: 'Audio', stock: 180, price: 59.99, supplier: 'SoundWave', image: 'https://picsum.photos/seed/p10/400/400' },
-  { id: 'prod-011', name: 'Adjustable Laptop Stand', category: 'Accessories', stock: 110, price: 45.50, supplier: 'ErgoStands', image: 'https://picsum.photos/seed/p11/400/400' },
-  { id: 'prod-012', name: 'Multi-port USB-C Hub', category: 'Peripherals', stock: 130, price: 65.00, supplier: 'ConnectAll', image: 'https://picsum.photos/seed/p12/400/400' },
+  { id: 'prod-001', sku: 'MS-1029', name: 'Wireless Mouse', category: 'Electronics', stock: 120, price: 3250, supplier: 'TechConnect', image: 'https://picsum.photos/seed/p1/400/400' },
+  { id: 'prod-002', sku: 'KB-4040', name: 'Mechanical Keyboard', category: 'Peripherals', stock: 75, price: 11570, supplier: 'GamerGear', image: 'https://picsum.photos/seed/p3/400/400' },
+  { id: 'prod-003', sku: 'HB-2001', name: 'USB-C Hub', category: 'Accessories', stock: 200, price: 5850, supplier: 'ConnectAll', image: 'https://picsum.photos/seed/p12/400/400' },
+  { id: 'prod-004', sku: 'MN-8822', name: '27" LED Monitor', category: 'Displays', stock: 48, price: 25870, supplier: 'Vision Displays', image: 'https://picsum.photos/seed/p4/400/400' },
+  { id: 'prod-005', sku: 'WC-5561', name: '1080p Webcam', category: 'Peripherals', stock: 90, price: 7150, supplier: 'StreamPro', image: 'https://picsum.photos/seed/webcam/400/400' },
+  { id: 'prod-006', sku: 'SW-S8', name: 'Smartwatch Series 8', category: 'Electronics', stock: 60, price: 45000, supplier: 'TechGear', image: 'https://picsum.photos/seed/p2/400/400' },
+  { id: 'prod-007', sku: 'GH-X', name: 'Gaming Headset', category: 'Gaming', stock: 85, price: 8500, supplier: 'AudioMax Inc.', image: 'https://picsum.photos/seed/headset/400/400' },
+  { id: 'prod-008', sku: 'LS-E', name: 'Laptop Stand', category: 'Accessories', stock: 150, price: 2500, supplier: 'ErgoStands', image: 'https://picsum.photos/seed/p11/400/400' },
+  { id: 'prod-009', sku: 'A4-P', name: 'A4 Ream Paper', category: 'Office Supplies', stock: 300, price: 650, supplier: 'Paper Co.', image: 'https://picsum.photos/seed/paper/400/400' },
+  { id: 'prod-010', sku: 'BS-B', name: 'Bluetooth Speaker', category: 'Audio', stock: 110, price: 6200, supplier: 'SoundWave', image: 'https://picsum.photos/seed/p10/400/400' },
+  { id: 'prod-011', sku: 'SS-1TB', name: '1TB Portable SSD', category: 'Accessories', stock: 150, price: 8999, supplier: 'DataSafe', image: 'https://picsum.photos/seed/p6/400/400' },
+  { id: 'prod-012', sku: 'CP-W', name: 'Wireless Charging Pad', category: 'Accessories', stock: 200, price: 2999, supplier: 'PowerUp', image: 'https://picsum.photos/seed/p7/400/400' },
 ];
 
 const mockCustomers = [

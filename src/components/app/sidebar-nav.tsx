@@ -20,7 +20,7 @@ import Image from "next/image";
 const navItems = [
   { href: "/dashboard", icon: LayoutDashboard, label: "Dashboard" },
   { href: "/inventory", icon: Boxes, label: "Inventory" },
-  { href: "/pos", icon: ShoppingCart, label: "Sales" },
+  { href: "/pos", icon: ShoppingCart, label: "POS Terminal" },
   { href: "/analytics", icon: AreaChart, label: "Analytics" },
   { href: "/assistant", icon: Sparkles, label: "Assistant" },
   { href: "/users", icon: Users, label: "Users" },
