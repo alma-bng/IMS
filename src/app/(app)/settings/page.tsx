@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ThemeSwitcher } from "@/components/app/theme-switcher";
 
 export default function SettingsPage() {
   return (
@@ -81,9 +82,10 @@ export default function SettingsPage() {
             <CardContent>
                <div className="space-y-2">
                 <Label>Theme</Label>
-                 <p className="text-sm text-muted-foreground">
-                    Currently, only the light theme is available. Dark theme coming soon!
+                 <p className="text-sm text-muted-foreground pb-2">
+                    Select a theme for your dashboard.
                  </p>
+                 <ThemeSwitcher />
               </div>
             </CardContent>
           </Card>
