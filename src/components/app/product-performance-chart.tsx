@@ -1,21 +1,7 @@
 "use client"
 
-import * as React from "react"
-import { Pie, PieChart, ResponsiveContainer, Cell, Legend } from "recharts"
 import type { Sale } from "@/lib/types"
-
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 
 interface ProductPerformanceChartProps {
   salesData: Sale[];
@@ -45,53 +31,23 @@ export function ProductPerformanceChart({ salesData }: ProductPerformanceChartPr
     };
 
     const chartData = processData(salesData);
-    const chartConfig = Object.fromEntries(chartData.map((item, index) => [item.name, {label: item.name, color: COLORS[index % COLORS.length]}]));
 
-  return (
-    <Card className="flex flex-col h-full">
-      <CardHeader>
-        <CardTitle>Top Performing Products</CardTitle>
-        <CardDescription>Top 5 products by revenue this month</CardDescription>
-      </CardHeader>
-      <CardContent className="flex-1 pb-0">
-        <ChartContainer
-          config={chartConfig}
-          className="mx-auto aspect-square max-h-[300px]"
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-                <ChartTooltip
-                    cursor={false}
-                    content={<ChartTooltipContent hideLabel />}
-                />
-              <Pie
-                data={chartData}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={60}
-                strokeWidth={5}
-              >
-                 {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Legend content={({ payload }) => {
-                return (
-                  <ul className="flex flex-col space-y-1 text-sm text-muted-foreground mt-4">
-                    {payload?.map((entry, index) => (
-                      <li key={`item-${index}`} className="flex items-center">
-                        <span className="mr-2 w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
-                        <span>{entry.value}</span>
-                      </li>
+    return (
+        <Card className="flex flex-col h-full">
+            <CardHeader>
+                <CardTitle>Top Performing Products</CardTitle>
+                <CardDescription>Top 5 products by revenue this month</CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center flex-1">
+                <div className="space-y-4 w-full">
+                    {chartData.map((product, index) => (
+                        <div key={product.name} className="flex items-center">
+                            <span className="w-2.5 h-2.5 rounded-full mr-3 shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }}></span>
+                            <span className="text-sm text-muted-foreground">{product.name}</span>
+                        </div>
                     ))}
-                  </ul>
-                )
-              }}
-              verticalAlign="middle" align="right" layout="vertical" />
-            </PieChart>
-          </ResponsiveContainer>
-        </ChartContainer>
-      </CardContent>
-    </Card>
-  )
+                </div>
+            </CardContent>
+        </Card>
+    );
 }
