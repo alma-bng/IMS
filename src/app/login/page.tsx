@@ -3,8 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowRight, Mail, Lock, Eye, ShieldCheck, Smartphone, UserCog, Building2 } from "lucide-react";
+import { ArrowRight, Mail, Lock, Eye, ShieldCheck, Smartphone, UserCog } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function LoginPage() {
     return (
@@ -14,11 +15,8 @@ export default function LoginPage() {
                 <div className="bg-primary text-primary-foreground p-8 md:p-12 flex flex-col justify-between">
                     <div className="flex flex-col justify-between flex-grow">
                         <div>
-                            <div className="flex items-center gap-3 mb-8">
-                                <div className="bg-white/90 p-2 rounded-lg">
-                                    <Building2 className="h-8 w-8 text-primary" />
-                                </div>
-                                <span className="text-2xl font-bold">IMS Kenya</span>
+                            <div className="mb-8">
+                                <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={100} height={100} />
                             </div>
                             <h1 className="text-3xl font-bold leading-tight tracking-tighter md:text-4xl">Smart Inventory & POS Management</h1>
                             <p className="mt-4 text-primary-foreground/80 max-w-md">
