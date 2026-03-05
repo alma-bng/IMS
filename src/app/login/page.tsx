@@ -35,7 +35,7 @@ export default function LoginPage() {
                         </div>
                     </div>
                      <p className="text-sm text-primary-foreground/60 mt-12">
-                        © 2024 IMS Solutions Ltd. Nairobi, Kenya
+                        © 2026 IMS Solutions Ltd. Nairobi, Kenya
                     </p>
                 </div>
 
