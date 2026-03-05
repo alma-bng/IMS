@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 type KpiCardProps = {
   title: string;
   value: string;
-  description: string;
+  description: ReactNode;
   icon: ReactNode;
 };
 
