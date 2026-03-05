@@ -51,12 +51,11 @@ export default function LandingPage() {
                 </div>
               </div>
               <Image
-                src="https://picsum.photos/seed/hero/600/400"
+                src="/assets/landing.jpg"
                 width="600"
                 height="400"
                 alt="Hero"
                 className="mx-auto aspect-video overflow-hidden rounded-xl object-cover sm:w-full lg:order-last"
-                data-ai-hint="Kenyan market"
               />
             </div>
           </div>
