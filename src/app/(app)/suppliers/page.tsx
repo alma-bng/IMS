@@ -84,7 +84,7 @@ export default function SuppliersPage() {
                         <Badge variant="outline">{supplier.leadTime}</Badge>
                     </div>
                 </CardContent>
-                <CardFooter className="gap-2">
+                <CardFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center">
                   <Button variant="outline" className="w-full">View Details</Button>
                   <Button className="w-full">Create Order</Button>
                 </CardFooter>
