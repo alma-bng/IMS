@@ -1,4 +1,3 @@
-
 "use client";
 
 import * as React from "react";
@@ -27,7 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Search, ListFilter, Pencil, Download, Trash2 } from "lucide-react";
+import { PlusCircle, Search, ListFilter, Pencil, Download, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
@@ -57,6 +56,10 @@ export function ProductTable({ data }: ProductTableProps) {
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [editingProduct, setEditingProduct] = React.useState<Product | null>(null);
   const { toast } = useToast();
+  
+  const [searchTerm, setSearchTerm] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const rowsPerPage = 10;
 
   const handleOpenDialog = (product?: Product) => {
     setEditingProduct(product || null);
@@ -109,6 +112,19 @@ export function ProductTable({ data }: ProductTableProps) {
       toast({ title: "Product Deleted", description: "The product has been removed from the inventory." });
   }
 
+  const filteredData = data.filter(product =>
+    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    product.category.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  
+  const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+  const paginatedData = filteredData.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+
+  React.useEffect(() => {
+    setPage(1);
+  }, [searchTerm, data]);
+
   return (
     <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -130,6 +146,8 @@ export function ProductTable({ data }: ProductTableProps) {
                         type="search"
                         placeholder="Search by product name, SKU, or category..."
                         className="w-full rounded-lg bg-background pl-8"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
                     <DropdownMenu>
@@ -167,7 +185,7 @@ export function ProductTable({ data }: ProductTableProps) {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {data.map((product) => (
+                        {paginatedData.map((product) => (
                         <TableRow key={product.id}>
                             <TableCell className="font-medium">
                                 <div className="flex items-center gap-3">
@@ -197,53 +215,62 @@ export function ProductTable({ data }: ProductTableProps) {
             </CardContent>
             <CardFooter className="justify-between pt-4">
                 <div className="text-sm text-muted-foreground">
-                    Showing <strong>{data.length}</strong> of <strong>{data.length}</strong> products
+                    Showing <strong>{Math.min((page - 1) * rowsPerPage + 1, filteredData.length)} - {Math.min(page * rowsPerPage, filteredData.length)}</strong> of <strong>{filteredData.length}</strong> products
                 </div>
-                {/* Pagination can be added later */}
+                <div className="flex items-center space-x-2">
+                    <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>
+                        <ChevronLeft className="h-4 w-4 mr-1" />
+                        Previous
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>
+                        Next
+                        <ChevronRight className="h-4 w-4 ml-1" />
+                    </Button>
+                </div>
             </CardFooter>
         </Card>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <form onSubmit={handleSubmit}>
-            <DialogHeader>
-              <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
-              <DialogDescription>
-                {editingProduct ? "Make changes to your product here." : "Add a new product to your inventory."} Click save when you're done.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="name" className="text-right">Name</Label>
-                <Input id="name" name="name" defaultValue={editingProduct?.name} className="col-span-3" required />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="sku" className="text-right">SKU</Label>
-                <Input id="sku" name="sku" defaultValue={editingProduct?.sku} className="col-span-3" required />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="category" className="text-right">Category</Label>
-                <Input id="category" name="category" defaultValue={editingProduct?.category} className="col-span-3" required />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="stock" className="text-right">Stock</Label>
-                <Input id="stock" name="stock" type="number" defaultValue={editingProduct?.stock} className="col-span-3" required />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="price" className="text-right">Price</Label>
-                <Input id="price" name="price" type="number" step="0.01" defaultValue={editingProduct?.price} className="col-span-3" required />
-              </div>
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="supplier" className="text-right">Supplier</Label>
-                <Input id="supplier" name="supplier" defaultValue={editingProduct?.supplier} className="col-span-3" />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={handleCloseDialog}>Cancel</Button>
-              <Button type="submit">Save changes</Button>
-            </DialogFooter>
+        <form onSubmit={handleSubmit}>
+            <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
+                <DialogDescription>
+                    {editingProduct ? "Make changes to your product here." : "Add a new product to your inventory."} Click save when you're done.
+                </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="name" className="text-right">Name</Label>
+                    <Input id="name" name="name" defaultValue={editingProduct?.name} className="col-span-3" required />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="sku" className="text-right">SKU</Label>
+                    <Input id="sku" name="sku" defaultValue={editingProduct?.sku} className="col-span-3" required />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="category" className="text-right">Category</Label>
+                    <Input id="category" name="category" defaultValue={editingProduct?.category} className="col-span-3" required />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="stock" className="text-right">Stock</Label>
+                    <Input id="stock" name="stock" type="number" defaultValue={editingProduct?.stock} className="col-span-3" required />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="price" className="text-right">Price</Label>
+                    <Input id="price" name="price" type="number" step="0.01" defaultValue={editingProduct?.price} className="col-span-3" required />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="supplier" className="text-right">Supplier</Label>
+                    <Input id="supplier" name="supplier" defaultValue={editingProduct?.supplier} className="col-span-3" />
+                </div>
+                </div>
+                <DialogFooter>
+                <Button type="button" variant="outline" onClick={handleCloseDialog}>Cancel</Button>
+                <Button type="submit">Save changes</Button>
+                </DialogFooter>
+            </DialogContent>
           </form>
-        </DialogContent>
       </Dialog>
     </div>
   );

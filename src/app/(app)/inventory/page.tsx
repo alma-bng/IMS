@@ -1,4 +1,3 @@
-
 'use client';
 
 import { ProductTable } from "@/components/app/product-table";
@@ -15,6 +14,7 @@ import { useState } from "react";
 export default function InventoryPage() {
   const firestore = useFirestore();
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'low_stock' | 'out_of_stock' | null>(null);
 
   const productsRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -23,7 +23,18 @@ export default function InventoryPage() {
 
   const { data: products, isLoading } = useCollection<Product>(productsRef);
 
-  const filteredProducts = products?.filter(p => !categoryFilter || p.category === categoryFilter) || [];
+  const filteredProducts = products?.filter(p => {
+    const categoryMatch = categoryFilter ? p.category === categoryFilter : true;
+    const statusMatch = statusFilter ? 
+      (statusFilter === 'low_stock' ? (p.stock > 0 && p.stock < 10) : p.stock === 0) : 
+      true;
+    return categoryMatch && statusMatch;
+  }) || [];
+
+  const handleClearFilters = () => {
+    setCategoryFilter(null);
+    setStatusFilter(null);
+  }
 
   return (
     <div className="grid flex-1 items-start gap-8 p-4 sm:px-6 md:grid-cols-[240px_1fr] lg:grid-cols-[280px_1fr]">
@@ -33,16 +44,16 @@ export default function InventoryPage() {
           <div>
             <h4 className="mb-2 text-sm font-semibold text-muted-foreground">CATEGORY</h4>
             <nav className="flex flex-col space-y-1">
-              <Button variant={!categoryFilter ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(null)}>
+              <Button variant={!categoryFilter && !statusFilter ? "secondary" : "ghost"} className="justify-start gap-2" onClick={handleClearFilters}>
                 <LayoutGrid className="h-4 w-4" /> All Products
               </Button>
-              <Button variant={categoryFilter === 'Electronics' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter('Electronics')}>
+              <Button variant={categoryFilter === 'Electronics' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(cat => cat === 'Electronics' ? null : 'Electronics')}>
                 <HardDrive className="h-4 w-4" /> Electronics
               </Button>
-              <Button variant={categoryFilter === 'Furniture' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter('Furniture')}>
+              <Button variant={categoryFilter === 'Furniture' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(cat => cat === 'Furniture' ? null : 'Furniture')}>
                 <Sofa className="h-4 w-4" /> Furniture
               </Button>
-              <Button variant={categoryFilter === 'Apparel' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter('Apparel')}>
+              <Button variant={categoryFilter === 'Apparel' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(cat => cat === 'Apparel' ? null : 'Apparel')}>
                 <Shirt className="h-4 w-4" /> Apparel
               </Button>
             </nav>
@@ -50,10 +61,10 @@ export default function InventoryPage() {
           <div>
             <h4 className="mb-2 text-sm font-semibold text-muted-foreground">INVENTORY STATUS</h4>
             <nav className="flex flex-col space-y-1">
-              <Button variant="ghost" className="justify-start gap-2 text-amber-500 hover:text-amber-600">
+              <Button variant={statusFilter === 'low_stock' ? "secondary" : "ghost"} className="justify-start gap-2 text-amber-500 hover:text-amber-600" onClick={() => setStatusFilter(stat => stat === 'low_stock' ? null : 'low_stock')}>
                 <AlertTriangle className="h-4 w-4" /> Low Stock
               </Button>
-              <Button variant="ghost" className="justify-start gap-2 text-destructive hover:text-destructive/80">
+              <Button variant={statusFilter === 'out_of_stock' ? "secondary" : "ghost"} className="justify-start gap-2 text-destructive hover:text-destructive/80" onClick={() => setStatusFilter(stat => stat === 'out_of_stock' ? null : 'out_of_stock')}>
                 <XCircle className="h-4 w-4" /> Out of Stock
               </Button>
             </nav>
