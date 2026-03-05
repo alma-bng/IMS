@@ -4,12 +4,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  SidebarHeader,
-  SidebarContent,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarFooter,
+    SidebarHeader,
+    SidebarContent,
+    SidebarMenu,
+    SidebarMenuItem,
+    SidebarMenuButton,
+    SidebarFooter,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -32,7 +32,7 @@ export function SidebarNav() {
     <>
       <SidebarHeader>
         <div className="flex items-center justify-center p-2 group-data-[collapsible=icon]:p-1">
-            <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={50} height={50} />
+            <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={80} height={80} />
         </div>
       </SidebarHeader>
       <SidebarContent>
