@@ -2,6 +2,7 @@
 
 import type { Sale } from "@/lib/types"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts"
 
 interface ProductPerformanceChartProps {
   salesData: Sale[];
@@ -14,6 +15,36 @@ const COLORS = [
   "hsl(var(--chart-4))",
   "hsl(var(--chart-5))"
 ];
+
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="rounded-lg border bg-background p-2 shadow-sm">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col space-y-1">
+            <span className="text-[0.70rem] uppercase text-muted-foreground">
+              Product
+            </span>
+            <span className="font-bold text-muted-foreground">
+              {label}
+            </span>
+          </div>
+          <div className="flex flex-col space-y-1">
+            <span className="text-[0.70rem] uppercase text-muted-foreground">
+              Revenue
+            </span>
+            <span className="font-bold">
+              KES {payload[0].value.toLocaleString()}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+};
+
 
 export function ProductPerformanceChart({ salesData }: ProductPerformanceChartProps) {
     const processData = (sales: Sale[]) => {
@@ -33,20 +64,48 @@ export function ProductPerformanceChart({ salesData }: ProductPerformanceChartPr
     const chartData = processData(salesData);
 
     return (
-        <Card className="flex flex-col h-full">
+        <Card>
             <CardHeader>
                 <CardTitle>Top Performing Products</CardTitle>
                 <CardDescription>Top 5 products by revenue this month</CardDescription>
             </CardHeader>
-            <CardContent className="flex items-center flex-1">
-                <div className="space-y-4 w-full">
-                    {chartData.map((product, index) => (
-                        <div key={product.name} className="flex items-center">
-                            <span className="w-2.5 h-2.5 rounded-full mr-3 shrink-0" style={{ backgroundColor: COLORS[index % COLORS.length] }}></span>
-                            <span className="text-sm text-muted-foreground">{product.name}</span>
-                        </div>
-                    ))}
-                </div>
+            <CardContent className="pl-2">
+              <ResponsiveContainer width="100%" height={350}>
+                  <BarChart 
+                    data={chartData} 
+                    margin={{
+                        bottom: 60,
+                        left: 20
+                    }}
+                  >
+                      <XAxis 
+                        dataKey="name" 
+                        stroke="hsl(var(--muted-foreground))"
+                        fontSize={12}
+                        tickLine={false}
+                        axisLine={false}
+                        angle={-45}
+                        textAnchor="end"
+                        interval={0}
+                      />
+                      <YAxis 
+                        stroke="hsl(var(--muted-foreground))"
+                        fontSize={12}
+                        tickLine={false}
+                        axisLine={false}
+                        tickFormatter={(value) => `KES ${Number(value)/1000}k`}
+                      />
+                      <Tooltip
+                          cursor={{fill: 'hsl(var(--muted))'}}
+                          content={<CustomTooltip />}
+                      />
+                      <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                          {chartData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                          ))}
+                      </Bar>
+                  </BarChart>
+              </ResponsiveContainer>
             </CardContent>
         </Card>
     );
