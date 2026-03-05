@@ -4,11 +4,11 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "UserProfile",
       "type": "object",
-      "description": "Represents a user account within the Momentum Analytics application, linking to assigned roles.",
+      "description": "Represents a user account within the Momentum Analytics application, linking to an assigned role.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the UserProfile entity."
+          "description": "Unique identifier for the UserProfile entity, matching the Firebase Auth UID."
         },
         "email": {
           "type": "string",
@@ -33,12 +33,10 @@
           "description": "Timestamp indicating when the user profile was last updated.",
           "format": "date-time"
         },
-        "roleIds": {
-          "type": "array",
-          "description": "References to the Role entities assigned to this user. (Relationship: UserProfile N:N Role)",
-          "items": {
-            "type": "string"
-          }
+        "role": {
+          "type": "string",
+          "description": "The role assigned to the user.",
+          "enum": ["super_admin", "admin", "inventory_manager", "cashier", "finance"]
         }
       },
       "required": [
@@ -47,47 +45,13 @@
         "firstName",
         "lastName",
         "createdAt",
-        "roleIds"
-      ]
-    },
-    "Role": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Role",
-      "type": "object",
-      "description": "Defines a specific role with associated permissions within the Momentum Analytics application.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Role entity."
-        },
-        "name": {
-          "type": "string",
-          "description": "The unique name of the role (e.g., 'Admin', 'Sales Associate', 'Inventory Manager')."
-        },
-        "description": {
-          "type": "string",
-          "description": "A detailed description of the role and its responsibilities, outlining the scope of its permissions."
-        },
-        "permissions": {
-          "type": "array",
-          "description": "A list of distinct permission strings granted by this role (e.g., 'manage_products', 'process_sales', 'view_analytics', 'reorder_suggestions').",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "description",
-        "permissions"
+        "role"
       ]
     }
   },
   "auth": {
     "providers": [
-      "password",
-      "anonymous"
+      "password"
     ]
   },
   "firestore": {
@@ -99,7 +63,7 @@
           "schema": {
             "$ref": "#/backend/entities/UserProfile"
           },
-          "description": "Stores individual user profiles, where the document ID matches the user's authenticated UID. Includes denormalized 'roleIds' array for authorization independence.",
+          "description": "Stores individual user profiles, where the document ID matches the user's authenticated UID.",
           "params": [
             {
               "name": "userId",
@@ -107,24 +71,7 @@
             }
           ]
         }
-      },
-      {
-        "path": "/roles/{roleId}",
-        "definition": {
-          "entityName": "Role",
-          "schema": {
-            "$ref": "#/backend/entities/Role"
-          },
-          "description": "Stores the definitions of all system roles and their associated permissions. This collection is primarily read-only for most users.",
-          "params": [
-            {
-              "name": "roleId",
-              "description": "The unique identifier of the role."
-            }
-          ]
-        }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, adhering strictly to the core design principles and strategy mandates. We utilize top-level collections for `userProfiles` and `roles` to maintain structural segregation and homogeneous security postures within each collection.\n\n1.  **`/userProfiles/{userId}`**: This collection stores individual user profiles. The document ID (`userId`) will directly correspond to the Firebase Authentication `request.auth.uid`. This path-based ownership is fundamental for private data and ensures direct, secure access for users to their own profiles. Each `UserProfile` document includes an array of `roleIds`, effectively denormalizing the user's assigned roles directly into their profile. This is crucial for authorization independence.\n\n2.  **`/roles/{roleId}`**: This collection stores the definitions of all available roles within the application (e.g., 'Admin', 'Sales Associate'). Each document outlines the specific permissions associated with that role. These role definitions are global and are typically read-only for most users, with write access restricted to administrators.\n\n**Authorization Independence (CRITICAL)**:\n*   **For User Profiles**: Authorization for a user to access their own `UserProfile` is inherently independent. A security rule can simply check `request.auth.uid == userId`, eliminating any need for `get()` calls on other documents to determine ownership or basic access. This enables atomic operations (e.g., user creating their profile for the first time) and ensures high debuggability.\n*   **For Role-Based Permissions**: When authorizing actions based on a user's role (e.g., 'can manage products'), the `roleIds` array within the user's `UserProfile` document is used. This means security rules will perform a `get()` operation on the *current user's own profile* (`get(/userProfiles/$(request.auth.uid)).data.roleIds`). While this involves a `get()`, it is a `get()` on the requesting user's *own* data, not on a parent document of a subcollection or an unrelated entity. This is an accepted and efficient pattern for user-specific authorization context, as it doesn't break atomic transactions or create complex debugging scenarios typically associated with hierarchical `get()` dependencies. It centralizes user-specific authorization data, making rules clear and focused.\n*   **For Role Definitions**: Access to `/roles/{roleId}` is independent as these are global definitions. Their security posture (e.g., read-only for all authenticated users) is homogeneous across the collection.\n\n**QAPs (Rules are not Filters)**:\n*   **For `/userProfiles/{userId}`**: `list` operations (e.g., an administrator listing all user profiles) are secured by rules that explicitly check if the requesting user possesses an administrative role *before* allowing the query. This is achieved by evaluating the `roleIds` in the requesting user's `UserProfile` document. The security rules predict the authorization outcome based on the requesting user's identity and roles, ensuring that only authorized documents are ever considered for retrieval, fulfilling the QAP principle. There is no mixing of publicly visible and privately accessible user profiles within this collection.\n*   **For `/roles/{roleId}`**: The collection of role definitions has a uniform security posture (e.g., readable by all authenticated users or restricted to specific roles). This allows `list` queries to be secured by a simple, collection-level rule, ensuring that all documents returned adhere to the permitted access level without needing client-side filtering or server-side post-query filtering. This adheres to QAP by providing predictable authorization for all documents in the collection."
+    ]
   }
 }

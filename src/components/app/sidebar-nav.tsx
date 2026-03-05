@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
     SidebarHeader,
     SidebarContent,
@@ -14,16 +14,34 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
-
+import { Button } from '@/components/ui/button';
+import { useAuth as useFirebaseAuth } from "@/firebase";
 import { useAuth } from "@/components/app/auth-provider";
-import { NAV_ITEMS, ALL_ROLES, type UserRole } from "@/lib/roles";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-
+import { NAV_ITEMS, ALL_ROLES } from "@/lib/roles";
+import { LogOut } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
 
 export function SidebarNav() {
   const pathname = usePathname();
-  const { role, setRole } = useAuth();
+  const { profile, role } = useAuth();
+  const auth = useFirebaseAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth.auth);
+      toast({ title: 'Signed Out', description: 'You have been successfully signed out.' });
+      router.push('/login');
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error Signing Out', description: error.message });
+    }
+  };
+  
+  if (!role) {
+    return null; // Or a loading skeleton
+  }
 
   const accessibleNavItems = NAV_ITEMS.filter(item => item.roles.includes(role));
   const currentRoleDetails = ALL_ROLES.find(r => r.value === role);
@@ -32,7 +50,7 @@ export function SidebarNav() {
     <>
       <SidebarHeader>
         <div className="flex items-center justify-center p-2 group-data-[collapsible=icon]:p-1">
-            <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={80} height={80} />
+            <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={120} height={120} />
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -57,27 +75,16 @@ export function SidebarNav() {
         <Separator className="my-2" />
         <div className="flex items-center gap-3 p-2">
           <Avatar className="h-9 w-9">
-              <AvatarImage src="https://picsum.photos/seed/user/40/40" data-ai-hint="person face" />
-              <AvatarFallback>JD</AvatarFallback>
+              <AvatarImage src={`https://picsum.photos/seed/${profile?.id}/40/40`} data-ai-hint="person face" />
+              <AvatarFallback>{profile?.firstName?.[0]}{profile?.lastName?.[0]}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col text-sm">
-              <span className="font-semibold text-foreground">Jane Doe</span>
+              <span className="font-semibold text-foreground">{profile?.firstName} {profile?.lastName}</span>
               <span className="text-xs text-muted-foreground">{currentRoleDetails?.label}</span>
           </div>
-        </div>
-
-        <div className="px-2 pb-2 space-y-1">
-            <Label className="text-xs font-medium text-muted-foreground px-1">Switch Role (Dev)</Label>
-            <Select value={role} onValueChange={(value) => setRole(value as UserRole)}>
-                <SelectTrigger className="w-full h-9">
-                    <SelectValue placeholder="Select role" />
-                </SelectTrigger>
-                <SelectContent>
-                    {ALL_ROLES.map(r => (
-                        <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
+            <Button variant="ghost" size="icon" className="ml-auto" onClick={handleSignOut}>
+                <LogOut className="h-4 w-4" />
+            </Button>
         </div>
       </SidebarFooter>
     </>

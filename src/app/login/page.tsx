@@ -1,13 +1,107 @@
 
+'use client';
+
+import { useState } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowRight, Mail, Lock, Eye, ShieldCheck, Smartphone, UserCog } from "lucide-react";
+import { ArrowRight, Mail, Lock, Eye, ShieldCheck, Smartphone, UserCog, UserPlus, Loader2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
+import { useForm, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useAuth } from '@/firebase';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { ALL_ROLES } from '@/lib/roles';
+import type { UserRole } from '@/lib/roles';
+import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
+
+const loginSchema = z.object({
+    email: z.string().email({ message: 'Invalid email address' }),
+    password: z.string().min(1, { message: 'Password is required' }),
+});
+
+const signupSchema = z.object({
+    firstName: z.string().min(1, { message: 'First name is required' }),
+    lastName: z.string().min(1, { message: 'Last name is required' }),
+    email: z.string().email({ message: 'Invalid email address' }),
+    password: z.string().min(6, { message: 'Password must be at least 6 characters' }),
+    role: z.enum(['super_admin', 'admin', 'inventory_manager', 'cashier', 'finance'], {
+        errorMap: () => ({ message: "Please select a role" })
+    }),
+});
+
+type LoginFields = z.infer<typeof loginSchema>;
+type SignupFields = z.infer<typeof signupSchema>;
 
 export default function LoginPage() {
+    const [isSignUp, setIsSignUp] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
+    const auth = useAuth();
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const router = useRouter();
+
+    const loginForm = useForm<LoginFields>({ resolver: zodResolver(loginSchema) });
+    const signupForm = useForm<SignupFields>({ resolver: zodResolver(signupSchema) });
+
+    const onLoginSubmit: SubmitHandler<LoginFields> = async (data) => {
+        setIsLoading(true);
+        try {
+            await signInWithEmailAndPassword(auth, data.email, data.password);
+            toast({ title: 'Login Successful', description: 'Welcome back!' });
+            router.push('/dashboard');
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Login Failed',
+                description: error.message || 'An unknown error occurred.',
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const onSignupSubmit: SubmitHandler<SignupFields> = async (data) => {
+        setIsLoading(true);
+        try {
+            const userCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+            const user = userCredential.user;
+
+            const userProfile = {
+                id: user.uid,
+                email: data.email,
+                firstName: data.firstName,
+                lastName: data.lastName,
+                role: data.role,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+            };
+
+            await setDoc(doc(firestore, "userProfiles", user.uid), userProfile);
+
+            toast({ title: 'Account Created', description: 'You can now sign in.' });
+            setIsSignUp(false);
+            loginForm.reset();
+            signupForm.reset();
+
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Sign-up Failed',
+                description: error.message || 'Could not create account.',
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+
     return (
         <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4 font-body">
             <div className="grid w-full max-w-5xl grid-cols-1 md:grid-cols-2 overflow-hidden rounded-2xl shadow-2xl bg-card">
@@ -39,69 +133,108 @@ export default function LoginPage() {
                     </p>
                 </div>
 
-                {/* Right Panel - Login Form */}
+                {/* Right Panel - Form */}
                 <div className="bg-card text-card-foreground p-8 md:p-12 flex flex-col justify-center">
                     <div className="mx-auto w-full max-w-sm">
-                        <div className="space-y-2 mb-8">
-                            <h2 className="text-2xl font-bold md:text-3xl">Welcome Back</h2>
-                            <p className="text-muted-foreground">Please enter your credentials to access the dashboard</p>
-                        </div>
+                        {isSignUp ? (
+                             <>
+                                <div className="space-y-2 mb-8">
+                                    <h2 className="text-2xl font-bold md:text-3xl">Create an Account</h2>
+                                    <p className="text-muted-foreground">Fill in the details to get started.</p>
+                                </div>
+                                <form className="space-y-4" onSubmit={signupForm.handleSubmit(onSignupSubmit)}>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <Label htmlFor="firstName">First Name</Label>
+                                            <Input id="firstName" {...signupForm.register('firstName')} />
+                                            {signupForm.formState.errors.firstName && <p className="text-destructive text-xs mt-1">{signupForm.formState.errors.firstName.message}</p>}
+                                        </div>
+                                        <div>
+                                            <Label htmlFor="lastName">Last Name</Label>
+                                            <Input id="lastName" {...signupForm.register('lastName')} />
+                                            {signupForm.formState.errors.lastName && <p className="text-destructive text-xs mt-1">{signupForm.formState.errors.lastName.message}</p>}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="email-signup">Email</Label>
+                                        <Input id="email-signup" type="email" {...signupForm.register('email')} />
+                                        {signupForm.formState.errors.email && <p className="text-destructive text-xs mt-1">{signupForm.formState.errors.email.message}</p>}
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="password-signup">Password</Label>
+                                        <Input id="password-signup" type="password" {...signupForm.register('password')} />
+                                        {signupForm.formState.errors.password && <p className="text-destructive text-xs mt-1">{signupForm.formState.errors.password.message}</p>}
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="role">Access Role</Label>
+                                        <Controller
+                                            control={signupForm.control}
+                                            name="role"
+                                            render={({ field }) => (
+                                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                    <SelectTrigger className="w-full text-muted-foreground">
+                                                        <div className="flex items-center gap-3">
+                                                            <UserCog className="h-5 w-5" />
+                                                            <SelectValue placeholder="Select a role" />
+                                                        </div>
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ALL_ROLES.map(r => (
+                                                            <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            )}
+                                        />
+                                        {signupForm.formState.errors.role && <p className="text-destructive text-xs mt-1">{signupForm.formState.errors.role.message}</p>}
+                                    </div>
+                                    <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
+                                        {isLoading ? <Loader2 className="animate-spin" /> : "Create Account"}
+                                    </Button>
+                                </form>
+                                <p className="mt-8 text-center text-sm text-muted-foreground">
+                                    Already have an account? <Button variant="link" className="p-0 h-auto" onClick={() => setIsSignUp(false)}>Sign In</Button>
+                                </p>
+                            </>
+                        ) : (
+                            <>
+                                <div className="space-y-2 mb-8">
+                                    <h2 className="text-2xl font-bold md:text-3xl">Welcome Back</h2>
+                                    <p className="text-muted-foreground">Please enter your credentials to access the dashboard</p>
+                                </div>
+                                <form className="space-y-6" onSubmit={loginForm.handleSubmit(onLoginSubmit)}>
+                                    <div>
+                                        <Label htmlFor="email-login">Email</Label>
+                                        <div className="relative mt-2">
+                                            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                            <Input id="email-login" type="email" placeholder="e.g. juma@business.co.ke" className="pl-10" {...loginForm.register('email')} />
+                                        </div>
+                                         {loginForm.formState.errors.email && <p className="text-destructive text-xs mt-1">{loginForm.formState.errors.email.message}</p>}
+                                    </div>
+                                    <div>
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="password-login">Password</Label>
+                                            <Link href="#" className="text-sm text-primary hover:underline font-medium">
+                                                Forgot password?
+                                            </Link>
+                                        </div>
+                                        <div className="relative mt-2">
+                                            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                                            <Input id="password-login" type="password" className="pl-10 pr-10" {...loginForm.register('password')} />
+                                        </div>
+                                        {loginForm.formState.errors.password && <p className="text-destructive text-xs mt-1">{loginForm.formState.errors.password.message}</p>}
+                                    </div>
 
-                        <form className="space-y-6">
-                            <div>
-                                <Label htmlFor="email">Username or Email</Label>
-                                <div className="relative mt-2">
-                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                    <Input id="email" type="email" placeholder="e.g. juma@business.co.ke" className="pl-10" required />
-                                </div>
-                            </div>
-                            <div>
-                                <div className="flex items-center justify-between">
-                                    <Label htmlFor="password">Password</Label>
-                                    <Link href="#" className="text-sm text-primary hover:underline font-medium">
-                                        Forgot password?
-                                    </Link>
-                                </div>
-                                <div className="relative mt-2">
-                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-                                    <Input id="password" type="password" defaultValue="••••••••" className="pl-10 pr-10" required />
-                                    <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
-                                        <Eye className="h-5 w-5" />
-                                    </button>
-                                </div>
-                            </div>
-                            <div>
-                                <Label htmlFor="role">Access Role</Label>
-                                <div className="mt-2">
-                                     <Select>
-                                        <SelectTrigger className="w-full text-muted-foreground">
-                                            <div className="flex items-center gap-3">
-                                                <UserCog className="h-5 w-5" />
-                                                <SelectValue placeholder="Select your role" />
-                                            </div>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="super_admin">Super Admin</SelectItem>
-                                            <SelectItem value="admin">Admin</SelectItem>
-                                            <SelectItem value="inventory_manager">Inventory Manager</SelectItem>
-                                            <SelectItem value="cashier">Cashier</SelectItem>
-                                            <SelectItem value="finance">Finance</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-
-                            <Button type="submit" className="w-full" size="lg" asChild>
-                                <Link href="/dashboard">
-                                    Sign In to Dashboard
-                                    <ArrowRight className="ml-2 h-5 w-5" />
-                                </Link>
-                            </Button>
-                        </form>
-
-                        <p className="mt-8 text-center text-sm text-muted-foreground">
-                            New branch? <Link href="#" className="font-semibold text-primary hover:underline">Contact System Admin</Link>
-                        </p>
+                                    <Button type="submit" className="w-full gap-2" size="lg" disabled={isLoading}>
+                                         {isLoading ? <Loader2 className="animate-spin" /> : "Sign In to Dashboard"}
+                                        {!isLoading && <ArrowRight className="h-5 w-5" />}
+                                    </Button>
+                                </form>
+                                <p className="mt-8 text-center text-sm text-muted-foreground">
+                                    No account yet? <Button variant="link" className="p-0 h-auto" onClick={() => setIsSignUp(true)}>Create one now</Button>
+                                </p>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

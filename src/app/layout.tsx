@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from '@/components/app/theme-provider';
+import { FirebaseClientProvider } from '@/firebase';
+import { AuthProvider } from '@/components/app/auth-provider';
 
 export const metadata: Metadata = {
   title: 'IMS',
@@ -27,7 +29,11 @@ export default function RootLayout({
             enableSystem
             disableTransitionOnChange
           >
-            {children}
+            <FirebaseClientProvider>
+              <AuthProvider>
+                {children}
+              </AuthProvider>
+            </FirebaseClientProvider>
             <Toaster />
           </ThemeProvider>
       </body>

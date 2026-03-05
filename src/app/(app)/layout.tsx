@@ -1,13 +1,34 @@
 
+'use client';
+
+import { useAuth } from "@/components/app/auth-provider";
 import { Sidebar, SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { SidebarNav } from "@/components/app/sidebar-nav";
 import { Header } from "@/components/app/header";
 import { ChatWidget } from "@/components/app/chat-widget";
-import { AuthProvider } from "@/components/app/auth-provider";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Loader2 } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { user, isUserLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isUserLoading && !user) {
+      router.replace('/login');
+    }
+  }, [isUserLoading, user, router]);
+
+  if (isUserLoading || !user) {
+    return (
+        <div className="flex h-screen w-full items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    );
+  }
+
   return (
-    <AuthProvider>
       <SidebarProvider>
         <Sidebar>
           <SidebarNav />
@@ -20,6 +41,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <ChatWidget />
         </div>
       </SidebarProvider>
-    </AuthProvider>
   );
 }
