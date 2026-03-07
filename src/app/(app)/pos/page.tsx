@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useRef } from 'react';
@@ -8,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import type { CartItem, Product } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, GripVertical } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth, useCollection, useFirestore, useMemoFirebase } from "@/firebase";
@@ -244,7 +245,6 @@ export default function POSPage() {
                                 <div className='flex justify-between items-center'>
                                     <CardTitle className="flex items-center gap-2">
                                         Order Details
-                                        <Badge variant="secondary">{cart.length} items</Badge>
                                     </CardTitle>
                                     <Button variant="link" className='text-destructive' onClick={clearCart} disabled={cart.length === 0}>
                                         <X className='w-4 h-4 mr-1' /> Clear All
@@ -256,45 +256,59 @@ export default function POSPage() {
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead className='w-[60%]'>Product</TableHead>
-                                                <TableHead>Price</TableHead>
-                                                <TableHead>Quantity</TableHead>
-                                                <TableHead>Subtotal</TableHead>
-                                                <TableHead className='text-right'>Action</TableHead>
+                                                <TableHead className='w-[60%]'>PRODUCT</TableHead>
+                                                <TableHead>PRICE</TableHead>
+                                                <TableHead>QUANTITY</TableHead>
+                                                <TableHead>SUBTOTAL</TableHead>
+                                                <TableHead className='text-right'>ACTION</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {cart.map(item => (
-                                                <TableRow key={item.product.id}>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-3">
-                                                            <Image src={item.product.image} alt={item.product.name} width={40} height={40} className='rounded-md' />
-                                                            <div>
-                                                                <p className='font-medium'>{item.product.name}</p>
-                                                                <p className='text-xs text-muted-foreground'>SKU: {item.product.sku} | Stock: {item.product.stock}</p>
+                                            {cart.length > 0 ? (
+                                                cart.map(item => (
+                                                    <TableRow key={item.product.id}>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-3">
+                                                                <Image src={item.product.image} alt={item.product.name} width={40} height={40} className='rounded-md' />
+                                                                <div>
+                                                                    <p className='font-medium'>{item.product.name}</p>
+                                                                    <p className='text-xs text-muted-foreground'>SKU: {item.product.sku} | Stock: {item.product.stock}</p>
+                                                                </div>
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell>KES {item.product.price.toFixed(2)}</TableCell>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-2">
+                                                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
+                                                                    <Minus className="h-3 w-3" />
+                                                                </Button>
+                                                                <span className="text-sm w-4 text-center">{item.quantity}</span>
+                                                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
+                                                                    <Plus className="h-3 w-3" />
+                                                                </Button>
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell className='font-semibold'>KES {(item.product.price * item.quantity).toFixed(2)}</TableCell>
+                                                        <TableCell className="text-right">
+                                                            <Button variant="ghost" size="icon" onClick={() => updateQuantity(item.product.id, 0)}>
+                                                                <Trash2 className="w-4 h-4 text-destructive" />
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={5} className="h-96 text-center">
+                                                        <div className="flex flex-col items-center justify-center h-full gap-4 text-muted-foreground">
+                                                            <ShoppingCart className="h-16 w-16" />
+                                                            <div className='space-y-1'>
+                                                                <h3 className="text-xl font-semibold">Cart is empty</h3>
+                                                                <p className="text-sm">Scan a barcode or search to add items.</p>
                                                             </div>
                                                         </div>
                                                     </TableCell>
-                                                    <TableCell>KES {item.product.price.toFixed(2)}</TableCell>
-                                                    <TableCell>
-                                                        <div className="flex items-center gap-2">
-                                                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
-                                                                <Minus className="h-3 w-3" />
-                                                            </Button>
-                                                            <span className="text-sm w-4 text-center">{item.quantity}</span>
-                                                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
-                                                                <Plus className="h-3 w-3" />
-                                                            </Button>
-                                                        </div>
-                                                    </TableCell>
-                                                    <TableCell className='font-semibold'>KES {(item.product.price * item.quantity).toFixed(2)}</TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Button variant="ghost" size="icon" onClick={() => updateQuantity(item.product.id, 0)}>
-                                                            <Trash2 className="w-4 h-4 text-destructive" />
-                                                        </Button>
-                                                    </TableCell>
                                                 </TableRow>
-                                            ))}
+                                            )}
                                         </TableBody>
                                     </Table>
                                 </div>
@@ -304,9 +318,8 @@ export default function POSPage() {
 
                     <div className="sticky top-32 h-fit lg:max-w-md w-full space-y-4">
                         <Card>
-                            <CardHeader className="flex flex-row justify-between items-center">
-                                <CardTitle>Invoice</CardTitle>
-                                <span className="text-muted-foreground font-mono text-sm">#...</span>
+                            <CardHeader>
+                                <CardTitle>Invoice Summary</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <Separator />
@@ -323,14 +336,14 @@ export default function POSPage() {
                                 <Separator />
                                 <div className="flex justify-between font-bold text-lg">
                                     <span>Total Payable</span>
-                                    <span>KES {totalPayable.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                    <span className='text-primary'>KES {totalPayable.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                 </div>
                             </CardContent>
                         </Card>
 
                         <Card>
                             <CardHeader>
-                                <CardTitle>Select Payment Method</CardTitle>
+                                <CardTitle>Payment Method</CardTitle>
                             </CardHeader>
                             <CardContent className="grid grid-cols-2 gap-4">
                                 <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CASH')}> <HandCoins className="h-6 w-6" />CASH</Button>
@@ -338,21 +351,21 @@ export default function POSPage() {
                                 <Button variant={paymentMethod === 'SCAN' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('SCAN')}> <ScanLine className="h-6 w-6" />SCAN TO PAY</Button>
                                 <Button variant={paymentMethod === 'PAYSTACK' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('PAYSTACK')}> <PaystackIcon className="h-6 w-6" />PAYSTACK</Button>
                             </CardContent>
-                            <CardFooter className="flex-col gap-2">
-                                <div className="grid grid-cols-2 gap-2 w-full">
-                                    <Button variant="outline" className="w-full" size="lg" onClick={() => setIsPreviewOpen(true)} disabled={cart.length === 0}>
-                                        <Printer className="mr-2 h-4 w-4" /> Preview Receipt
-                                    </Button>
-                                    <Button className="w-full" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Make Payment</Button>
-                                </div>
-                            </CardFooter>
                         </Card>
+                         <div className="space-y-2">
+                            <Button variant="ghost" className="w-full justify-center text-muted-foreground" size="lg" onClick={() => setIsPreviewOpen(true)} disabled={cart.length === 0}>
+                                <Printer className="mr-2 h-4 w-4" /> Preview Receipt
+                            </Button>
+                            <Button className="w-full" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>
+                                Make Payment
+                            </Button>
+                        </div>
                     </div>
                 </main>
             </div>
 
             <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-                <DialogContent className="p-0 bg-transparent border-none shadow-none w-auto">
+                 <DialogContent className="p-0 bg-transparent border-none shadow-none w-auto">
                     <DialogHeader className="sr-only">
                         <DialogTitle>Receipt Preview</DialogTitle>
                         <DialogDescription>
