@@ -2,13 +2,36 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /products/{productId}/{allPaths=**} {
+      // This function checks if a user has write permissions based on their role
+      // stored in Firestore.
       function hasWritePermission() {
-        let userRole = get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role;
-        return userRole == 'admin' || userRole == 'super_admin' || userRole == 'inventory_manager';
+        // First, ensure the user is authenticated.
+        if (request.auth == null) {
+          return false;
+        }
+
+        // The path to the user's profile document in Firestore.
+        let userProfilePath = /databases/$(database)/documents/userProfiles/$(request.auth.uid);
+
+        // Check if the user's profile document exists before trying to read it.
+        // This prevents errors if the profile hasn't been created yet.
+        if (!exists(userProfilePath)) {
+          return false;
+        }
+
+        // Get the user's profile data from Firestore.
+        let userProfile = get(userProfilePath).data;
+
+        // Check if the 'role' field exists and if its value is one of the allowed roles.
+        return 'role' in userProfile &&
+               userProfile.role in ['admin', 'super_admin', 'inventory_manager'];
       }
 
+      // Allow anyone to read images, as they are public product assets.
       allow get: if true;
-      allow write: if request.auth != null && hasWritePermission();
+
+      // Only allow writes if the user is authenticated and has the correct role.
+      allow write: if hasWritePermission();
     }
   }
 }
