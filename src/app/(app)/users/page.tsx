@@ -1,4 +1,13 @@
 
+'use client';
+
+import React, { useState } from 'react';
+import { useAuth } from '@/components/app/auth-provider';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy } from 'firebase/firestore';
+import type { UserProfile, UserRole } from '@/lib/types';
+import { ALL_ROLES } from '@/lib/roles';
+import { format } from 'date-fns';
 import {
   Avatar,
   AvatarFallback,
@@ -36,96 +45,83 @@ import {
   ShoppingCart,
   Download,
   ListFilter,
+  Loader2,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
+import { Skeleton } from '@/components/ui/skeleton';
 
-type UserRole = "Admin" | "Cashier" | "Inventory Manager" | "Finance";
 
-type User = {
-  id: string;
-  name: string;
-  position: string;
-  email: string;
-  role: UserRole;
-  lastLogin: string;
-  avatar: string;
-  avatarFallback: string;
-};
-
-const usersData: User[] = [
-  {
-    id: "user-1",
-    name: "John Kamau",
-    position: "Branch Manager",
-    email: "j.kamau@imskenya.co.ke",
-    role: "Admin",
-    lastLogin: "Today, 09:14 AM",
-    avatar: "https://picsum.photos/seed/u1/40/40",
-    avatarFallback: "JK",
-  },
-  {
-    id: "user-2",
-    name: "Sarah Otieno",
-    position: "Lead Cashier",
-    email: "s.otieno@imskenya.co.ke",
-    role: "Cashier",
-    lastLogin: "Yesterday, 06:45 PM",
-    avatar: "https://picsum.photos/seed/u2/40/40",
-    avatarFallback: "SO",
-  },
-  {
-    id: "user-3",
-    name: "David Maina",
-    position: "Warehouse Head",
-    email: "d.maina@imskenya.co.ke",
-    role: "Inventory Manager",
-    lastLogin: "Oct 24, 11:20 AM",
-    avatar: "https://picsum.photos/seed/u3/40/40",
-    avatarFallback: "DM",
-  },
-  {
-    id: "user-4",
-    name: "Anita Wambui",
-    position: "Sales Associate",
-    email: "a.wambui@imskenya.co.ke",
-    role: "Cashier",
-    lastLogin: "Oct 23, 04:30 PM",
-    avatar: "https://picsum.photos/seed/u4/40/40",
-    avatarFallback: "AW",
-  },
-    {
-    id: "user-5",
-    name: "Peter Mutua",
-    position: "Financial Analyst",
-    email: "p.mutua@imskenya.co.ke",
-    role: "Finance",
-    lastLogin: "Oct 21, 09:00 AM",
-    avatar: "https://picsum.photos/seed/u5/40/40",
-    avatarFallback: "PM",
-  },
-];
-
-const getRoleBadge = (role: UserRole) => {
-  switch (role) {
-    case "Admin":
-      return <Badge className="bg-primary/10 text-primary border-primary/20 hover:bg-primary/20">{role}</Badge>;
-    case "Cashier":
-      return <Badge className="bg-chart-2/10 text-chart-2 border-chart-2/20 hover:bg-chart-2/20">{role}</Badge>;
-    case "Inventory Manager":
-        return <Badge className="bg-chart-5/10 text-chart-5 border-chart-5/20 hover:bg-chart-5/20">{role}</Badge>;
-    case "Finance":
-        return <Badge className="bg-chart-4/10 text-chart-4 border-chart-4/20 hover:bg-chart-4/20">{role}</Badge>;
-    default:
-      return <Badge variant="outline">{role}</Badge>;
-  }
+const getRoleUi = (role: UserRole) => {
+    const roleDetails = ALL_ROLES.find(r => r.value === role);
+    const label = roleDetails ? roleDetails.label : role;
+    
+    switch (role) {
+        case 'super_admin':
+        case 'admin':
+            return <Badge className="bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 capitalize">{label}</Badge>;
+        case 'cashier':
+            return <Badge className="bg-chart-2/10 text-chart-2 border-chart-2/20 hover:bg-chart-2/20 capitalize">{label}</Badge>;
+        case 'inventory_manager':
+            return <Badge className="bg-chart-5/10 text-chart-5 border-chart-5/20 hover:bg-chart-5/20 capitalize">{label}</Badge>;
+        case 'finance':
+            return <Badge className="bg-chart-4/10 text-chart-4 border-chart-4/20 hover:bg-chart-4/20 capitalize">{label}</Badge>;
+        default:
+            return <Badge variant="outline" className="capitalize">{label}</Badge>;
+    }
 };
 
 const permissions = [
     { name: "POS Access", roles: ["ADMIN", "CASHIER"], icon: <ShoppingCart className="h-5 w-5 text-primary" /> },
-    { name: "Financial Reports", roles: ["ADMIN"], icon: <BarChartBig className="h-5 w-5 text-primary" /> },
+    { name: "Financial Reports", roles: ["ADMIN", "FINANCE"], icon: <BarChartBig className="h-5 w-5 text-primary" /> },
     { name: "Stock Adjustments", roles: ["ADMIN", "INV MANAGER"], icon: <PackagePlus className="h-5 w-5 text-primary" /> },
 ]
 
 export default function UsersPage() {
+    const { role: currentUserRole, isProfileLoading } = useAuth();
+    const firestore = useFirestore();
+    const [page, setPage] = useState(1);
+    const rowsPerPage = 5;
+
+    const canViewPage = !isProfileLoading && (currentUserRole === 'admin' || currentUserRole === 'super_admin');
+
+    const usersRef = useMemoFirebase(() => {
+        if (!firestore || !canViewPage) return null;
+        return query(collection(firestore, 'userProfiles'), orderBy('createdAt', 'desc'));
+    }, [firestore, canViewPage]);
+
+    const { data: users, isLoading } = useCollection<UserProfile>(usersRef);
+
+    const totalPages = users ? Math.ceil(users.length / rowsPerPage) : 0;
+    const paginatedUsers = users?.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+
+    if (isProfileLoading) {
+        return (
+          <div className="flex h-[80vh] w-full items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+        );
+    }
+    
+    if (!canViewPage) {
+        return (
+            <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-destructive">
+                            <AlertTriangle />
+                            Access Denied
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p>You do not have the required permissions to view this page.</p>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
   return (
     <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
       <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
@@ -147,9 +143,10 @@ export default function UsersPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard
           title="Total Staff"
-          value="24"
+          value={users?.length.toString() || '0'}
           description={<span className="text-chart-2 font-medium">+2 this month</span>}
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
+          isLoading={isLoading}
         />
         <KpiCard
           title="Active Now"
@@ -190,25 +187,35 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name & Position</TableHead>
+                  <TableHead>Name</TableHead>
                   <TableHead>Email Address</TableHead>
                   <TableHead>Assigned Role</TableHead>
-                  <TableHead>Last Login</TableHead>
+                  <TableHead>Date Joined</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {usersData.map((user) => (
+                {isLoading ? (
+                    [...Array(5)].map((_, i) => (
+                        <TableRow key={i}>
+                            <TableCell colSpan={5}>
+                                <div className="flex items-center gap-3">
+                                    <Skeleton className="h-9 w-9 rounded-full" />
+                                    <Skeleton className="h-5 w-32" />
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    ))
+                ) : paginatedUsers?.map((user) => (
                   <TableRow key={user.id} className="cursor-pointer">
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
-                            <AvatarImage src={user.avatar} alt={user.name} data-ai-hint="person face" />
-                            <AvatarFallback>{user.avatarFallback}</AvatarFallback>
+                            <AvatarImage src={`https://picsum.photos/seed/${user.id}/40/40`} alt={`${user.firstName} ${user.lastName}`} data-ai-hint="person face" />
+                            <AvatarFallback>{user.firstName?.[0]}{user.lastName?.[0]}</AvatarFallback>
                         </Avatar>
                         <div>
-                            <p className="font-semibold">{user.name}</p>
-                            <p className="text-xs text-muted-foreground">{user.position}</p>
+                            <p className="font-semibold">{user.firstName} {user.lastName}</p>
                         </div>
                       </div>
                     </TableCell>
@@ -216,9 +223,9 @@ export default function UsersPage() {
                         <p className="text-sm text-muted-foreground">{user.email}</p>
                     </TableCell>
                     <TableCell>
-                      {getRoleBadge(user.role)}
+                      {getRoleUi(user.role)}
                     </TableCell>
-                    <TableCell>{user.lastLogin}</TableCell>
+                    <TableCell>{user.createdAt ? format(user.createdAt.toDate(), 'PPP') : 'N/A'}</TableCell>
                     <TableCell className="text-right">
                          <Button variant="ghost" size="icon">
                             <Pencil className="h-4 w-4 text-muted-foreground"/>
@@ -231,13 +238,11 @@ export default function UsersPage() {
           </CardContent>
            <CardFooter className="justify-between pt-6">
                 <div className="text-sm text-muted-foreground">
-                    Showing <strong>5</strong> of <strong>24</strong> members
+                    Showing <strong>{paginatedUsers?.length || 0}</strong> of <strong>{users?.length || 0}</strong> members
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-1">
-                    <Button variant="outline" size="sm">Previous</Button>
-                    <Button variant="default" size="sm">1</Button>
-                    <Button variant="outline" size="sm">2</Button>
-                    <Button variant="outline" size="sm">Next</Button>
+                    <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>Previous</Button>
+                    <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>Next</Button>
                 </div>
             </CardFooter>
         </Card>
