@@ -38,7 +38,7 @@ service cloud.firestore {
       return isOwner(userId) && request.resource.data.id == userId;
     }
     
-    function isUpdatingOwnProfile() {
+    function isUpdatingProfileData() {
       // Prevent changing the user ID and creation timestamp
       return request.resource.data.id == resource.data.id && request.resource.data.createdAt == resource.data.createdAt;
     }
@@ -50,7 +50,7 @@ service cloud.firestore {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       allow create: if isCreatingOwnProfile(userId);
-      allow update: if isOwner(userId) && isUpdatingOwnProfile();
+      allow update: if (isOwner(userId) || isAdmin()) && isUpdatingProfileData();
       allow delete: if isOwner(userId) || isAdmin();
     }
 

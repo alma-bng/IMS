@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useAuth } from '@/components/app/auth-provider';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, orderBy } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '@/lib/types';
 import { ALL_ROLES } from '@/lib/roles';
 import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 import {
   Avatar,
   AvatarFallback,
@@ -48,6 +49,10 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 
 const getRoleUi = (role: UserRole) => {
@@ -97,6 +102,11 @@ export default function UsersPage() {
     const firestore = useFirestore();
     const [page, setPage] = useState(1);
     const rowsPerPage = 5;
+    const { toast } = useToast();
+
+    // Dialog State
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
 
     const canViewPage = !isProfileLoading && (currentUserRole === 'admin' || currentUserRole === 'super_admin');
 
@@ -109,6 +119,35 @@ export default function UsersPage() {
 
     const totalPages = users ? Math.ceil(users.length / rowsPerPage) : 0;
     const paginatedUsers = users?.slice((page - 1) * rowsPerPage, page * rowsPerPage);
+
+    const handleOpenDialog = (user: UserProfile) => {
+        setEditingUser(user);
+        setIsDialogOpen(true);
+    };
+
+    const handleCloseDialog = () => {
+        setEditingUser(null);
+        setIsDialogOpen(false);
+    };
+
+    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!firestore || !editingUser) return;
+
+        const formData = new FormData(event.currentTarget);
+        const docRef = doc(firestore, "userProfiles", editingUser.id);
+        
+        const updatedData = {
+            firstName: formData.get('firstName') as string,
+            lastName: formData.get('lastName') as string,
+            role: formData.get('role') as UserRole,
+            updatedAt: serverTimestamp(),
+        };
+
+        updateDocumentNonBlocking(docRef, updatedData);
+        toast({ title: "User Updated", description: `${updatedData.firstName} ${updatedData.lastName}'s profile has been updated.` });
+        handleCloseDialog();
+    };
 
     if (isProfileLoading) {
         return (
@@ -137,139 +176,142 @@ export default function UsersPage() {
     }
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">User & Role Management</h2>
-          <p className="text-muted-foreground">Configure staff access levels, assign roles, and manage system permissions.</p>
+    <>
+      <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">User & Role Management</h2>
+            <p className="text-muted-foreground">Configure staff access levels, assign roles, and manage system permissions.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline">
+              <UserCog className="mr-2 h-4 w-4" />
+              Edit Permissions
+            </Button>
+            <Button disabled>
+              <Plus className="mr-2 h-4 w-4" />
+              Add New User
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline">
-            <UserCog className="mr-2 h-4 w-4" />
-            Edit Permissions
-          </Button>
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Add New User
-          </Button>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <KpiCard
+            title="TOTAL STAFF"
+            value={users?.length.toString() || '0'}
+            description={<span className="text-chart-2 font-medium">+2 this month</span>}
+            icon={<Users className="h-4 w-4 text-muted-foreground" />}
+            isLoading={isLoading}
+          />
+          <KpiCard
+            title="ACTIVE NOW"
+            value="8"
+            description={<span>Online</span>}
+            icon={<UserCheck className="h-4 w-4 text-muted-foreground" />}
+          />
+          <KpiCard
+            title="OPEN SHIFTS"
+            value="12"
+            description={<span>Across all branches</span>}
+            icon={<Clock className="h-4 w-4 text-muted-foreground" />}
+          />
+          <KpiCard
+            title="PENDING ROLES"
+            value="2"
+            description={<span className="text-destructive font-medium">Awaiting approval</span>}
+            icon={<UserCog className="h-4 w-4 text-muted-foreground" />}
+          />
         </div>
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
-          title="TOTAL STAFF"
-          value={users?.length.toString() || '0'}
-          description={<span className="text-chart-2 font-medium">+2 this month</span>}
-          icon={<Users className="h-4 w-4 text-muted-foreground" />}
-          isLoading={isLoading}
-        />
-        <KpiCard
-          title="ACTIVE NOW"
-          value="8"
-          description={<span>Online</span>}
-          icon={<UserCheck className="h-4 w-4 text-muted-foreground" />}
-        />
-        <KpiCard
-          title="OPEN SHIFTS"
-          value="12"
-          description={<span>Across all branches</span>}
-          icon={<Clock className="h-4 w-4 text-muted-foreground" />}
-        />
-        <KpiCard
-          title="PENDING ROLES"
-          value="2"
-          description={<span className="text-destructive font-medium">Awaiting approval</span>}
-          icon={<UserCog className="h-4 w-4 text-muted-foreground" />}
-        />
-      </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-                <CardTitle>Staff Members</CardTitle>
-            </div>
-            <div className="flex items-center gap-2">
-                <Button variant="ghost" size="icon">
-                    <ListFilter className="h-4 w-4" />
-                </Button>
-                 <Button variant="ghost" size="icon">
-                    <Download className="h-4 w-4" />
-                </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name & Position</TableHead>
-                  <TableHead>Email Address</TableHead>
-                  <TableHead>Assigned Role</TableHead>
-                  <TableHead>Last Login</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                    [...Array(5)].map((_, i) => (
-                        <TableRow key={i}>
-                             <TableCell>
-                                <div className="flex items-center gap-3">
-                                    <Skeleton className="h-9 w-9 rounded-full" />
-                                    <div className="space-y-1">
-                                        <Skeleton className="h-4 w-24" />
-                                        <Skeleton className="h-3 w-20" />
-                                    </div>
-                                </div>
-                            </TableCell>
-                            <TableCell><Skeleton className="h-4 w-40" /></TableCell>
-                            <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
-                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
-                            <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
-                        </TableRow>
-                    ))
-                ) : paginatedUsers?.map((user) => (
-                  <TableRow key={user.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-9 w-9">
-                            <AvatarImage src="/assets/user.png" alt={`${user.firstName} ${user.lastName}`} />
-                            <AvatarFallback>{user.firstName?.[0]}{user.lastName?.[0]}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                            <p className="font-semibold">{user.firstName} {user.lastName}</p>
-                            <p className="text-xs text-muted-foreground">{getPositionByRole(user.role)}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                        <p className="text-sm text-muted-foreground">{user.email}</p>
-                    </TableCell>
-                    <TableCell>
-                      {getRoleUi(user.role)}
-                    </TableCell>
-                    <TableCell>{user.createdAt ? format(user.createdAt.toDate(), 'PPp') : 'N/A'}</TableCell>
-                    <TableCell className="text-right">
-                         <Button variant="ghost" size="icon">
-                            <Pencil className="h-4 w-4 text-muted-foreground"/>
-                        </Button>
-                    </TableCell>
+        <div className="grid grid-cols-1 gap-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                  <CardTitle>Staff Members</CardTitle>
+              </div>
+              <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="icon">
+                      <ListFilter className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon">
+                      <Download className="h-4 w-4" />
+                  </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name & Position</TableHead>
+                    <TableHead>Email Address</TableHead>
+                    <TableHead>Assigned Role</TableHead>
+                    <TableHead>Last Login</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-           <CardFooter className="justify-between pt-6">
-                <div className="text-sm text-muted-foreground">
-                    Showing <strong>{paginatedUsers?.length || 0}</strong> of <strong>{users?.length || 0}</strong> members
-                </div>
-                <div className="flex items-center gap-1">
-                    <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>Previous</Button>
-                    <span className="px-2 text-sm">
-                      Page {page} of {totalPages > 0 ? totalPages : 1}
-                    </span>
-                    <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>Next</Button>
-                </div>
-            </CardFooter>
-        </Card>
+                </TableHeader>
+                <TableBody>
+                  {isLoading ? (
+                      [...Array(5)].map((_, i) => (
+                          <TableRow key={i}>
+                              <TableCell>
+                                  <div className="flex items-center gap-3">
+                                      <Skeleton className="h-9 w-9 rounded-full" />
+                                      <div className="space-y-1">
+                                          <Skeleton className="h-4 w-24" />
+                                          <Skeleton className="h-3 w-20" />
+                                      </div>
+                                  </div>
+                              </TableCell>
+                              <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                              <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
+                              <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                              <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
+                          </TableRow>
+                      ))
+                  ) : paginatedUsers?.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9">
+                              <AvatarImage src="/assets/user.png" alt={`${user.firstName} ${user.lastName}`} />
+                              <AvatarFallback>{user.firstName?.[0]}{user.lastName?.[0]}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                              <p className="font-semibold">{user.firstName} {user.lastName}</p>
+                              <p className="text-xs text-muted-foreground">{getPositionByRole(user.role)}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                          <p className="text-sm text-muted-foreground">{user.email}</p>
+                      </TableCell>
+                      <TableCell>
+                        {getRoleUi(user.role)}
+                      </TableCell>
+                      <TableCell>{user.createdAt ? format(user.createdAt.toDate(), 'PPp') : 'N/A'}</TableCell>
+                      <TableCell className="text-right">
+                          <Button variant="ghost" size="icon" onClick={() => handleOpenDialog(user)}>
+                              <Pencil className="h-4 w-4 text-muted-foreground"/>
+                          </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+            <CardFooter className="justify-between pt-6">
+                  <div className="text-sm text-muted-foreground">
+                      Showing <strong>{paginatedUsers?.length || 0}</strong> of <strong>{users?.length || 0}</strong> members
+                  </div>
+                  <div className="flex items-center gap-1">
+                      <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Previous</Button>
+                      <span className="px-2 text-sm">
+                        Page {page} of {totalPages > 0 ? totalPages : 1}
+                      </span>
+                      <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Next</Button>
+                  </div>
+              </CardFooter>
+          </Card>
+        </div>
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
@@ -310,5 +352,52 @@ export default function UsersPage() {
             </Card>
         </div>
     </div>
+
+    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={handleSubmit}>
+          <DialogHeader>
+            <DialogTitle>Edit User Profile</DialogTitle>
+            <DialogDescription>
+              Modify the user's details and role. Click save when you're done.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-6">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="firstName">First Name</Label>
+                <Input id="firstName" name="firstName" defaultValue={editingUser?.firstName} required />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="lastName">Last Name</Label>
+                <Input id="lastName" name="lastName" defaultValue={editingUser?.lastName} required />
+              </div>
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" name="email" type="email" defaultValue={editingUser?.email} disabled />
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="role">Role</Label>
+              <Select name="role" defaultValue={editingUser?.role}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ALL_ROLES.map(r => (
+                        <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={handleCloseDialog}>Cancel</Button>
+            <Button type="submit">Save Changes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
