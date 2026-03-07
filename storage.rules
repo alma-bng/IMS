@@ -2,9 +2,13 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /products/{productId}/{allPaths=**} {
+      function hasWritePermission() {
+        let userRole = get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role;
+        return userRole == 'admin' || userRole == 'super_admin' || userRole == 'inventory_manager';
+      }
+
       allow get: if true;
-      allow write: if request.auth != null && 
-                      get(/databases/$(database)/documents/userProfiles/$(request.auth.uid)).data.role in ['admin', 'super_admin', 'inventory_manager'];
+      allow write: if request.auth != null && hasWritePermission();
     }
   }
 }
