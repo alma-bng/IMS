@@ -45,8 +45,9 @@ export default function InventoryPage() {
       setImagePreview(product.image);
     } else {
       setEditingProduct(null);
-      const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
-      setImagePreview(randomImage.imageUrl);
+      // Use a deterministic placeholder to prevent potential instability from Math.random()
+      const defaultPlaceholder = PlaceHolderImages[0]?.imageUrl || '/assets/placeholder.svg';
+      setImagePreview(defaultPlaceholder);
     }
     setIsDialogOpen(true);
   };
@@ -118,7 +119,7 @@ export default function InventoryPage() {
           updateToast({ id: toastId, title: "Uploading image...", description: `Progress: ${Math.round(progress)}%` });
         },
         (error) => {
-           updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: error.message });
+           updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: 'Could not get image URL: ' + error.message });
         },
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then(saveProductData).catch((error) => {
