@@ -80,12 +80,16 @@ export default function InventoryPage() {
       ? doc(firestore, "products", editingProduct.id)
       : doc(collection(firestore, "products"));
 
+    // Close dialog immediately for a responsive feel
     handleCloseDialog();
+
+    // Show initial toast
     const { id: toastId, update: updateToast } = toast({
       title: "Saving product...",
       description: "Your product is being saved in the background.",
     });
 
+    // This function will be called once we have the final image URL
     const saveProductData = (imageUrl: string) => {
       const productData = {
         name: formData.get('name') as string,
@@ -102,35 +106,57 @@ export default function InventoryPage() {
         updateToast({ id: toastId, title: "Product Updated", description: `${productData.name} has been successfully updated.` });
       } else {
         const newProductData = { ...productData, id: docRef.id, createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
-        setDocumentNonBlocking(docRef, newProductData, {}); // Use empty options for setDoc
+        setDocumentNonBlocking(docRef, newProductData, {});
         updateToast({ id: toastId, title: "Product Added", description: `${productData.name} has been successfully added.` });
       }
     };
 
-    if (imageFile) {
-      const storage = getStorage();
-      const imagePath = `products/${docRef.id}/${imageFile.name}`;
-      const imageStorageRef = storageRef(storage, imagePath);
-      const uploadTask = uploadBytesResumable(imageStorageRef, imageFile);
+    // If no new image was selected, save directly with the existing image URL
+    if (!imageFile) {
+        const imageUrl = imagePreview || PlaceHolderImages[0]?.imageUrl || '/assets/placeholder.svg';
+        saveProductData(imageUrl);
+        return;
+    }
 
-      uploadTask.on('state_changed',
-        (snapshot) => {
-          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          updateToast({ id: toastId, title: "Uploading image...", description: `Progress: ${Math.round(progress)}%` });
-        },
-        (error) => {
-           updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: 'Could not get image URL: ' + error.message });
-        },
-        () => {
-          getDownloadURL(uploadTask.snapshot.ref).then(saveProductData).catch((error) => {
-            updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: 'Could not get image URL: ' + error.message });
+    // If a new image was selected, upload it first
+    const storage = getStorage();
+    const imagePath = `products/${docRef.id}/${imageFile.name}`;
+    const imageStorageRef = storageRef(storage, imagePath);
+    const uploadTask = uploadBytesResumable(imageStorageRef, imageFile);
+
+    uploadTask.on('state_changed',
+      (snapshot) => { // Progress observer
+        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        if (progress < 100) {
+            updateToast({ id: toastId, title: "Uploading image...", description: `Progress: ${Math.round(progress)}%` });
+        } else {
+            updateToast({ id: toastId, title: "Finalizing...", description: "Almost done. Verifying upload." });
+        }
+      },
+      (error) => { // Error observer
+        console.error("Upload error:", error);
+        updateToast({
+          id: toastId,
+          variant: 'destructive',
+          title: "Upload Failed",
+          description: `Image could not be uploaded: ${error.code}`
+        });
+      },
+      async () => { // Completion observer
+        try {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          saveProductData(downloadURL);
+        } catch (error: any) {
+          console.error("Get URL error:", error);
+          updateToast({
+            id: toastId,
+            variant: 'destructive',
+            title: "Upload Failed",
+            description: `Could not get image URL: ${error.code}`
           });
         }
-      );
-    } else {
-        const imageUrl = imagePreview || '/assets/placeholder.svg';
-        saveProductData(imageUrl);
-    }
+      }
+    );
   };
 
   const handleDelete = (productId: string) => {
@@ -221,7 +247,7 @@ export default function InventoryPage() {
 
         {activeFilters.length > 0 && (
           <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm text-muted-foreground">Status:</p>
+            <p className="text-sm text-muted-foreground">Active Filters:</p>
             {activeFilters.map(filter => (
               <Badge key={filter} variant="secondary" className="capitalize">
                 {filter.replace('_', ' ')}
