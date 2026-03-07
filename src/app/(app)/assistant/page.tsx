@@ -9,6 +9,7 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recha
 import { Plus, BarChart2, AlertTriangle, Truck, FileText, Trash2, Send, Mic, Paperclip, ThumbsUp, ThumbsDown, Copy, Bot } from "lucide-react";
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import { getAssistantResponse } from '@/app/actions/assistant';
 
 const chartData = [
   { name: 'MON', volume: 28000 },
@@ -41,28 +42,36 @@ export default function AssistantPage() {
     const handleSendMessage = async () => {
         if (!inputValue.trim()) return;
 
+        const userMessageContent = inputValue;
         setIsSending(true);
-        const userMessage: Message = { type: 'user', content: inputValue, timestamp: 'Just now' };
+        const userMessage: Message = { type: 'user', content: userMessageContent, timestamp: 'Just now' };
         setMessages(prev => [...prev, userMessage]);
 
-        const currentInput = inputValue;
         setInputValue('');
         
-        // Simulate AI response
-        // TODO: Replace with actual AI call
-        setTimeout(() => {
-            const assistantResponse: Message = {
-                type: 'assistant',
-                content: (
-                    <div className="space-y-2">
-                        <p>This is a placeholder response for your query: <span className="font-semibold">"{currentInput}"</span></p>
-                        <p className="text-xs text-muted-foreground">The next step is to connect this UI to a Genkit flow to provide real answers from your data.</p>
-                    </div>
-                ),
-            };
-            setMessages(prev => [...prev, assistantResponse]);
-            setIsSending(false);
-        }, 1000);
+        const result = await getAssistantResponse(userMessageContent);
+
+        let assistantMessageContent: React.ReactNode;
+
+        if (result.error) {
+            assistantMessageContent = (
+                <div className="space-y-2 text-destructive">
+                    <p>Sorry, something went wrong.</p>
+                    <p className="text-xs">{result.error}</p>
+                </div>
+            );
+        } else {
+            assistantMessageContent = result.response;
+        }
+        
+        const assistantResponse: Message = {
+            type: 'assistant',
+            content: assistantMessageContent,
+            timestamp: 'Just now',
+        };
+
+        setMessages(prev => [...prev, assistantResponse]);
+        setIsSending(false);
     };
 
     return (
@@ -127,7 +136,7 @@ export default function AssistantPage() {
                                     </Avatar>
                                     <div className="max-w-2xl space-y-2">
                                         <div className="rounded-2xl border bg-background p-4 space-y-4">
-                                            <div className="text-sm">{message.content}</div>
+                                            <div className="text-sm whitespace-pre-wrap">{message.content}</div>
                                             {message.chart && (
                                             <Card>
                                                     <CardHeader>
