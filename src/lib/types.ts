@@ -81,3 +81,19 @@ export type PurchaseOrder = {
   userId: string;
   createdAt: any;
 };
+
+export type AuditLog = {
+  id: string;
+  actorId: string;
+  actorEmail: string;
+  action: string;
+  target: {
+    type: string;
+    id: string;
+    displayName: string;
+  };
+  details: string;
+  createdAt: any; // Timestamp
+};
+
+    

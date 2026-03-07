@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/components/app/auth-provider';
-import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '@/lib/types';
 import { ALL_ROLES } from '@/lib/roles';
@@ -98,7 +99,7 @@ const permissions = [
 ]
 
 export default function UsersPage() {
-    const { role: currentUserRole, isProfileLoading } = useAuth();
+    const { role: currentUserRole, isProfileLoading, profile } = useAuth();
     const firestore = useFirestore();
     const [page, setPage] = useState(1);
     const rowsPerPage = 5;
@@ -117,7 +118,7 @@ export default function UsersPage() {
 
     const { data: users, isLoading } = useCollection<UserProfile>(usersRef);
 
-    const totalPages = users ? Math.ceil(users.length / rowsPerPage) : 0;
+    const totalPages = users ? Math.ceil(users.length / rowsPerPage) : 1;
     const paginatedUsers = users?.slice((page - 1) * rowsPerPage, page * rowsPerPage);
 
     const handleOpenDialog = (user: UserProfile) => {
@@ -132,19 +133,42 @@ export default function UsersPage() {
 
     const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (!firestore || !editingUser) return;
+        if (!firestore || !editingUser || !profile) return;
 
         const formData = new FormData(event.currentTarget);
-        const docRef = doc(firestore, "userProfiles", editingUser.id);
+        const userDocRef = doc(firestore, "userProfiles", editingUser.id);
+        
+        const oldRole = editingUser.role;
+        const newRole = formData.get('role') as UserRole;
         
         const updatedData = {
             firstName: formData.get('firstName') as string,
             lastName: formData.get('lastName') as string,
-            role: formData.get('role') as UserRole,
+            role: newRole,
             updatedAt: serverTimestamp(),
         };
 
-        updateDocumentNonBlocking(docRef, updatedData);
+        updateDocumentNonBlocking(userDocRef, updatedData);
+
+        if (oldRole !== newRole) {
+            const auditLogsCollection = collection(firestore, "auditLogs");
+            const newLogRef = doc(auditLogsCollection);
+            const auditLogData = {
+                id: newLogRef.id,
+                actorId: profile.id,
+                actorEmail: profile.email,
+                action: 'USER_ROLE_UPDATE',
+                target: {
+                    type: 'UserProfile',
+                    id: editingUser.id,
+                    displayName: editingUser.email,
+                },
+                details: `Changed role of ${editingUser.email} from '${oldRole}' to '${newRole}'`,
+                createdAt: serverTimestamp(),
+            };
+            setDocumentNonBlocking(newLogRef, auditLogData, {});
+        }
+
         toast({ title: "User Updated", description: `${updatedData.firstName} ${updatedData.lastName}'s profile has been updated.` });
         handleCloseDialog();
     };
@@ -300,12 +324,12 @@ export default function UsersPage() {
             </CardContent>
             <CardFooter className="justify-between pt-6">
                   <div className="text-sm text-muted-foreground">
-                      Showing <strong>{paginatedUsers?.length || 0}</strong> of <strong>{users?.length || 0}</strong> members
+                      Showing <strong>{(page - 1) * rowsPerPage + 1} - {Math.min(page * rowsPerPage, users?.length || 0)}</strong> of <strong>{users?.length || 0}</strong> members
                   </div>
                   <div className="flex items-center gap-1">
                       <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>Previous</Button>
                       <span className="px-2 text-sm">
-                        Page {page} of {totalPages > 0 ? totalPages : 1}
+                        Page {page} of {totalPages}
                       </span>
                       <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>Next</Button>
                   </div>
@@ -343,9 +367,11 @@ export default function UsersPage() {
                     <CardDescription>Track who changed what. View the detailed history of permission modifications and role assignments.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Button className="w-full">
-                        <History className="mr-2 h-4 w-4" />
-                        View Audit Logs
+                    <Button className="w-full" asChild>
+                        <Link href="/users/audit-log">
+                            <History className="mr-2 h-4 w-4" />
+                            View Audit Logs
+                        </Link>
                     </Button>
                 </CardContent>
                  <History className="absolute -right-4 -bottom-6 h-32 w-32 text-border" />
@@ -401,3 +427,5 @@ export default function UsersPage() {
     </>
   );
 }
+
+    

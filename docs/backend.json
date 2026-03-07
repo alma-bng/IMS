@@ -330,6 +330,63 @@
         "userId",
         "createdAt"
       ]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Records significant actions performed by users.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the log entry."
+        },
+        "actorId": {
+          "type": "string",
+          "description": "The ID of the user who performed the action."
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "The email of the acting user."
+        },
+        "action": {
+          "type": "string",
+          "description": "The type of action performed (e.g., 'USER_ROLE_UPDATE')."
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "description": "The type of entity affected (e.g., 'UserProfile')."
+            },
+            "id": {
+              "type": "string",
+              "description": "The ID of the affected entity."
+            },
+            "displayName": {
+              "type": "string",
+              "description": "A display name for the target, e.g., user's email."
+            }
+          }
+        },
+        "details": {
+          "type": "string",
+          "description": "A human-readable description of the change."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "actorId",
+        "actorEmail",
+        "action",
+        "target",
+        "details",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -418,7 +475,25 @@
             }
           ]
         }
+      },
+      {
+        "path": "/auditLogs/{auditLogId}",
+        "definition": {
+          "entityName": "AuditLog",
+          "schema": {
+            "$ref": "#/backend/entities/AuditLog"
+          },
+          "description": "Stores a log of important system events for auditing.",
+          "params": [
+            {
+              "name": "auditLogId",
+              "description": "The unique identifier for the audit log entry."
+            }
+          ]
+        }
       }
     ]
   }
 }
+
+    

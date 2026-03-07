@@ -86,5 +86,18 @@ service cloud.firestore {
       allow list, get: if hasAnyRole(['admin', 'super_admin', 'inventory_manager', 'finance']);
       allow write: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
     }
+
+    // ----------------------------------------------------------------
+    // Collection Rules: auditLogs
+    // ----------------------------------------------------------------
+    match /auditLogs/{auditLogId} {
+      // Admins and Super Admins can read the audit trail.
+      allow list, get: if isAdmin();
+      // Admins can create new log entries, but not modify or delete them.
+      allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
   }
 }
+
+    
