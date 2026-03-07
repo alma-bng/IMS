@@ -40,7 +40,7 @@ import {
   Plus,
   Pencil,
   History,
-  BarChartBig,
+  BarChart2,
   PackagePlus,
   ShoppingCart,
   Download,
@@ -74,7 +74,7 @@ const getRoleUi = (role: UserRole) => {
 
 const permissions = [
     { name: "POS Access", roles: ["ADMIN", "CASHIER"], icon: <ShoppingCart className="h-5 w-5 text-primary" /> },
-    { name: "Financial Reports", roles: ["ADMIN", "FINANCE"], icon: <BarChartBig className="h-5 w-5 text-primary" /> },
+    { name: "Financial Reports", roles: ["ADMIN", "FINANCE"], icon: <BarChart2 className="h-5 w-5 text-primary" /> },
     { name: "Stock Adjustments", roles: ["ADMIN", "INV MANAGER"], icon: <PackagePlus className="h-5 w-5 text-primary" /> },
 ]
 
