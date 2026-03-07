@@ -120,7 +120,19 @@ export default function InventoryPage() {
         },
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then(saveProductData).catch((error) => {
-            updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: "Could not get image URL." });
+            let errorMessage = "An unexpected error occurred while getting the image URL.";
+            switch (error.code) {
+              case 'storage/object-not-found':
+                errorMessage = "File not found. The upload may have failed or been interrupted.";
+                break;
+              case 'storage/unauthorized':
+                errorMessage = "You do not have permission to view this file. Please check storage rules.";
+                break;
+              case 'storage/unauthenticated':
+                errorMessage = "Authentication required. Please sign in again.";
+                break;
+            }
+            updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: errorMessage });
           });
         }
       );

@@ -2,13 +2,28 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+
+    function getUserRole() {
+      if (request.auth == null) {
+        return '';
+      }
+      return get(/databases/(default)/documents/userProfiles/$(request.auth.uid)).data.role;
+    }
+
+    function hasAnyRole(roles) {
+      return request.auth != null && getUserRole() in roles;
+    }
+    
     // Rules for product images
     match /products/{productId}/{allPaths=**} {
-      // Allow anyone to read product images
-      allow read: if true;
+      // Allow anyone to get a file. This is needed for getDownloadURL() to work.
+      allow get: if true;
 
-      // Allow any authenticated user to write (for debugging)
-      allow write: if request.auth != null;
+      // Only allow authorized users to list files to prevent enumeration attacks.
+      allow list: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
+
+      // Only allow authorized users to create, update, or delete files.
+      allow write: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
     }
   }
 }
