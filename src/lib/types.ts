@@ -96,4 +96,8 @@ export type AuditLog = {
   createdAt: any; // Timestamp
 };
 
+export type StoreSettings = {
+  storeName: string;
+  storeAddress: string;
+};
     

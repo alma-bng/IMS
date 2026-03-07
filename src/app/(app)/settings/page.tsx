@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth, useFirestore, updateDocumentNonBlocking } from '@/firebase';
+import { useAuth, useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
 import { doc, serverTimestamp } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -18,21 +18,30 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ThemeSwitcher } from "@/components/app/theme-switcher";
 import { Skeleton } from '@/components/ui/skeleton';
 import { Loader2 } from 'lucide-react';
+import type { StoreSettings } from '@/lib/types';
 
 const profileSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
   lastName: z.string().min(1, 'Last name is required'),
 });
 
+const storeSchema = z.object({
+    storeName: z.string().min(1, 'Store name is required'),
+    storeAddress: z.string().min(1, 'Store address is required'),
+});
+
 type ProfileFormValues = z.infer<typeof profileSchema>;
+type StoreFormValues = z.infer<typeof storeSchema>;
 
 export default function SettingsPage() {
   const { profile, isProfileLoading, user, role } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isSavingStore, setIsSavingStore] = useState(false);
 
-  const form = useForm<ProfileFormValues>({
+  // Profile Form
+  const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
         firstName: '',
@@ -42,33 +51,56 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (profile) {
-      form.reset({
+      profileForm.reset({
         firstName: profile.firstName || '',
         lastName: profile.lastName || '',
       });
     }
-  }, [profile, form]);
+  }, [profile, profileForm]);
 
-  const onSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
+  const onProfileSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
     if (!firestore || !user) {
         toast({ variant: 'destructive', title: 'Error', description: 'Could not save profile. User not found.' });
         return;
     }
-    
-    setIsSaving(true);
-    
+    setIsSavingProfile(true);
     const userDocRef = doc(firestore, 'userProfiles', user.uid);
-    const updatedData = {
-        ...data,
-        updatedAt: serverTimestamp(),
-    };
-    
-    updateDocumentNonBlocking(userDocRef, updatedData);
-    
+    updateDocumentNonBlocking(userDocRef, { ...data, updatedAt: serverTimestamp() });
     toast({ title: 'Profile Updated', description: 'Your changes have been successfully saved.' });
-    setIsSaving(false);
+    setIsSavingProfile(false);
   };
 
+  // Store Settings Form
+  const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
+  const { data: storeSettings, isLoading: isStoreSettingsLoading } = useDoc<StoreSettings>(storeSettingsRef);
+
+  const storeForm = useForm<StoreFormValues>({
+    resolver: zodResolver(storeSchema),
+    defaultValues: {
+        storeName: '',
+        storeAddress: '',
+    }
+  });
+
+  useEffect(() => {
+      if (storeSettings) {
+          storeForm.reset({
+              storeName: storeSettings.storeName || '',
+              storeAddress: storeSettings.storeAddress || '',
+          });
+      }
+  }, [storeSettings, storeForm]);
+
+  const onStoreSubmit: SubmitHandler<StoreFormValues> = async (data) => {
+    if (!firestore || role !== 'super_admin' || !storeSettingsRef) {
+        toast({ variant: 'destructive', title: 'Error', description: 'You do not have permission to perform this action.' });
+        return;
+    }
+    setIsSavingStore(true);
+    setDocumentNonBlocking(storeSettingsRef, data, { merge: true }); // Using set with merge to create if it doesn't exist
+    toast({ title: 'Store Settings Updated', description: 'The store details have been saved.' });
+    setIsSavingStore(false);
+  };
 
   return (
     <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
@@ -87,7 +119,7 @@ export default function SettingsPage() {
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
         </TabsList>
         <TabsContent value="profile">
-          <form onSubmit={form.handleSubmit(onSubmit)}>
+          <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
             <Card>
               <CardHeader>
                 <CardTitle>Profile</CardTitle>
@@ -118,13 +150,13 @@ export default function SettingsPage() {
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="firstName">First Name</Label>
-                            <Input id="firstName" {...form.register('firstName')} />
-                            {form.formState.errors.firstName && <p className="text-sm font-medium text-destructive mt-1">{form.formState.errors.firstName.message}</p>}
+                            <Input id="firstName" {...profileForm.register('firstName')} />
+                            {profileForm.formState.errors.firstName && <p className="text-sm font-medium text-destructive mt-1">{profileForm.formState.errors.firstName.message}</p>}
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="lastName">Last Name</Label>
-                            <Input id="lastName" {...form.register('lastName')} />
-                             {form.formState.errors.lastName && <p className="text-sm font-medium text-destructive mt-1">{form.formState.errors.lastName.message}</p>}
+                            <Input id="lastName" {...profileForm.register('lastName')} />
+                             {profileForm.formState.errors.lastName && <p className="text-sm font-medium text-destructive mt-1">{profileForm.formState.errors.lastName.message}</p>}
                         </div>
                     </div>
                     <div className="space-y-2">
@@ -135,8 +167,8 @@ export default function SettingsPage() {
                 )}
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isSaving || isProfileLoading}>
-                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={isSavingProfile || isProfileLoading}>
+                    {isSavingProfile && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Changes
                 </Button>
               </CardFooter>
@@ -144,27 +176,49 @@ export default function SettingsPage() {
           </form>
         </TabsContent>
         <TabsContent value="store">
-          <Card>
-            <CardHeader>
-              <CardTitle>Store</CardTitle>
-              <CardDescription>
-                Manage your store's information and settings. Only Super Admins can edit these details.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="store-name">Store Name</Label>
-                <Input id="store-name" defaultValue="IMS Kenya Flagship" disabled={role !== 'super_admin'} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="store-address">Store Address</Label>
-                <Input id="store-address" defaultValue="123 Biashara St, Nairobi, Kenya" disabled={role !== 'super_admin'} />
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button disabled={role !== 'super_admin'}>Save Changes</Button>
-            </CardFooter>
-          </Card>
+          <form onSubmit={storeForm.handleSubmit(onStoreSubmit)}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Store</CardTitle>
+                  <CardDescription>
+                    Manage your store's information and settings. Only Super Admins can edit these details.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    {isStoreSettingsLoading ? (
+                         <div className="space-y-4">
+                            <div className="space-y-2">
+                                <Skeleton className="h-4 w-20" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                            <div className="space-y-2">
+                                <Skeleton className="h-4 w-24" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                          <div className="space-y-2">
+                            <Label htmlFor="store-name">Store Name</Label>
+                            <Input id="store-name" {...storeForm.register('storeName')} disabled={role !== 'super_admin'} />
+                             {storeForm.formState.errors.storeName && <p className="text-sm font-medium text-destructive mt-1">{storeForm.formState.errors.storeName.message}</p>}
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor="store-address">Store Address</Label>
+                            <Input id="store-address" {...storeForm.register('storeAddress')} disabled={role !== 'super_admin'} />
+                             {storeForm.formState.errors.storeAddress && <p className="text-sm font-medium text-destructive mt-1">{storeForm.formState.errors.storeAddress.message}</p>}
+                          </div>
+                        </>
+                    )}
+                </CardContent>
+                <CardFooter>
+                  <Button type="submit" disabled={isSavingStore || role !== 'super_admin'}>
+                    {isSavingStore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
+                  </Button>
+                </CardFooter>
+              </Card>
+          </form>
         </TabsContent>
         <TabsContent value="appearance">
           <Card>

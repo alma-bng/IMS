@@ -387,6 +387,25 @@
         "details",
         "createdAt"
       ]
+    },
+    "StoreSettings": {
+      "title": "Store Settings",
+      "description": "Global settings for the store.",
+      "type": "object",
+      "properties": {
+        "storeName": {
+          "type": "string",
+          "description": "The name of the store."
+        },
+        "storeAddress": {
+          "type": "string",
+          "description": "The physical address of the store."
+        }
+      },
+      "required": [
+        "storeName",
+        "storeAddress"
+      ]
     }
   },
   "auth": {
@@ -491,9 +510,23 @@
             }
           ]
         }
+      },
+      {
+        "path": "/settings/{settingsId}",
+        "definition": {
+          "entityName": "StoreSettings",
+          "schema": {
+            "$ref": "#/backend/entities/StoreSettings"
+          },
+          "description": "Stores global application settings. Use a single document with a fixed ID like 'store'.",
+          "params": [
+            {
+              "name": "settingsId",
+              "description": "The unique identifier for the settings document (e.g., 'store')."
+            }
+          ]
+        }
       }
     ]
   }
 }
-
-    
