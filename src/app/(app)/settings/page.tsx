@@ -1,3 +1,12 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useForm, SubmitHandler } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useAuth, useFirestore, updateDocumentNonBlocking } from '@/firebase';
+import { doc, serverTimestamp } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -7,8 +16,60 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ThemeSwitcher } from "@/components/app/theme-switcher";
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loader2 } from 'lucide-react';
+
+const profileSchema = z.object({
+  firstName: z.string().min(1, 'First name is required'),
+  lastName: z.string().min(1, 'Last name is required'),
+});
+
+type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function SettingsPage() {
+  const { profile, isProfileLoading, user } = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [isSaving, setIsSaving] = useState(false);
+
+  const form = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+        firstName: '',
+        lastName: '',
+    }
+  });
+
+  useEffect(() => {
+    if (profile) {
+      form.reset({
+        firstName: profile.firstName || '',
+        lastName: profile.lastName || '',
+      });
+    }
+  }, [profile, form]);
+
+  const onSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
+    if (!firestore || !user) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Could not save profile. User not found.' });
+        return;
+    }
+    
+    setIsSaving(true);
+    
+    const userDocRef = doc(firestore, 'userProfiles', user.uid);
+    const updatedData = {
+        ...data,
+        updatedAt: serverTimestamp(),
+    };
+    
+    updateDocumentNonBlocking(userDocRef, updatedData);
+    
+    toast({ title: 'Profile Updated', description: 'Your changes have been successfully saved.' });
+    setIsSaving(false);
+  };
+
+
   return (
     <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
       <div className="space-y-2">
@@ -26,27 +87,61 @@ export default function SettingsPage() {
           <TabsTrigger value="notifications">Notifications</TabsTrigger>
         </TabsList>
         <TabsContent value="profile">
-          <Card>
-            <CardHeader>
-              <CardTitle>Profile</CardTitle>
-              <CardDescription>
-                This is how others will see you on the site.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Name</Label>
-                <Input id="name" defaultValue="Jane Doe" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" defaultValue="jane.doe@imskenya.co.ke" />
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button>Save Changes</Button>
-            </CardFooter>
-          </Card>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile</CardTitle>
+                <CardDescription>
+                  This is how others will see you on the site.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {isProfileLoading ? (
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Skeleton className="h-4 w-16" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                            <div className="space-y-2">
+                                <Skeleton className="h-4 w-16" />
+                                <Skeleton className="h-10 w-full" />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Skeleton className="h-4 w-12" />
+                            <Skeleton className="h-10 w-full" />
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="firstName">First Name</Label>
+                            <Input id="firstName" {...form.register('firstName')} />
+                            {form.formState.errors.firstName && <p className="text-sm font-medium text-destructive mt-1">{form.formState.errors.firstName.message}</p>}
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="lastName">Last Name</Label>
+                            <Input id="lastName" {...form.register('lastName')} />
+                             {form.formState.errors.lastName && <p className="text-sm font-medium text-destructive mt-1">{form.formState.errors.lastName.message}</p>}
+                        </div>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input id="email" type="email" defaultValue={profile?.email} disabled />
+                    </div>
+                    </>
+                )}
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isSaving || isProfileLoading}>
+                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Save Changes
+                </Button>
+              </CardFooter>
+            </Card>
+          </form>
         </TabsContent>
         <TabsContent value="store">
           <Card>
