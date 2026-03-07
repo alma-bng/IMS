@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ProductTable } from "@/components/app/product-table";
-import { Search, Download, PlusCircle, UploadCloud, ListFilter } from 'lucide-react';
+import { Search, Download, PlusCircle, UploadCloud, ListFilter, XCircle } from 'lucide-react';
 import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import type { Product } from "@/lib/types";
