@@ -50,7 +50,9 @@ export function RecentSales({ salesData, isLoading }: RecentSalesProps) {
                   <AvatarFallback>??</AvatarFallback>
                 </Avatar>
                 <div className="ml-4 space-y-1">
-                  <p className="text-sm font-medium leading-none">{sale.productName}</p>
+                  <p className="text-sm font-medium leading-none">
+                    {sale.items[0].productName}{sale.items.length > 1 ? ` & ${sale.items.length - 1} more` : ''}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {`Sold by User ${sale.userId.substring(0,5)}`}
                   </p>

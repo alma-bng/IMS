@@ -54,21 +54,47 @@
     },
     "Sale": {
       "title": "Sale",
-      "description": "Represents a single transaction record for a product.",
+      "description": "Represents a single transaction with one or more products.",
       "type": "object",
       "properties": {
-        "productId": {
-          "type": "string",
-          "description": "The ID of the product sold."
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": {
+                "type": "string"
+              },
+              "productName": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "price": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "productId",
+              "productName",
+              "quantity",
+              "price"
+            ]
+          }
         },
-        "productName": {
-          "type": "string"
-        },
-        "quantity": {
-          "type": "number"
+        "productIds": {
+          "type": "array",
+          "description": "An array of product IDs included in the sale for querying purposes.",
+          "items": {
+            "type": "string"
+          }
         },
         "totalPrice": {
           "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string"
         },
         "userId": {
           "type": "string",
@@ -80,10 +106,10 @@
         }
       },
       "required": [
-        "productId",
-        "productName",
-        "quantity",
+        "items",
+        "productIds",
         "totalPrice",
+        "paymentMethod",
         "userId",
         "createdAt"
       ]

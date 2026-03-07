@@ -41,7 +41,7 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
 
   const salesRef = useMemoFirebase(() => {
     if (!firestore || !selectedProductId) return null;
-    return query(collection(firestore, 'sales'), where('productId', '==', selectedProductId));
+    return query(collection(firestore, 'sales'), where('productIds', 'array-contains', selectedProductId));
   }, [firestore, selectedProductId]);
 
   const { data: sales, isLoading: salesLoading } = useCollection<Sale>(salesRef);
@@ -68,10 +68,13 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
         return;
     }
 
-    const historicalSalesData = sales.map(s => ({
-        date: s.createdAt.toDate().toISOString(),
-        quantitySold: s.quantity,
-    }));
+    const historicalSalesData = sales.map(s => {
+        const item = s.items.find(i => i.productId === data.productId);
+        return {
+            date: s.createdAt.toDate().toISOString(),
+            quantitySold: item ? item.quantity : 0,
+        }
+    }).filter(s => s.quantitySold > 0);
     
     const input: AiReorderSuggestionsInput = {
       productName: fullProduct.label,
@@ -189,7 +192,6 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
                  <div className="flex items-start gap-3">
                   <div className="p-2 bg-primary/10 rounded-md"><AlertTriangle className="h-5 w-5 text-primary" /></div>
                   <div>
-                    <p className="text-muted-foreground">Stockout Risk</p>
                     <p className={`font-bold text-lg ${suggestion.stockoutRiskLevel === 'High' ? 'text-destructive' : suggestion.stockoutRiskLevel === 'Medium' ? 'text-accent' : ''}`}>{suggestion.stockoutRiskLevel}</p>
                   </div>
                 </div>

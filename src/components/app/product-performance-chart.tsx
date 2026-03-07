@@ -53,10 +53,12 @@ export function ProductPerformanceChart({ salesData, isLoading }: ProductPerform
     const processData = (sales: Sale[]) => {
         const performance: { [key: string]: { name: string, value: number } } = {};
         sales.forEach(sale => {
-            if (!performance[sale.productId]) {
-                performance[sale.productId] = { name: sale.productName, value: 0 };
-            }
-            performance[sale.productId].value += sale.totalPrice;
+            sale.items.forEach(item => {
+                if (!performance[item.productId]) {
+                    performance[item.productId] = { name: item.productName, value: 0 };
+                }
+                performance[item.productId].value += item.price * item.quantity;
+            });
         });
         
         return Object.values(performance)

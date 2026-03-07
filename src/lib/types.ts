@@ -13,13 +13,19 @@ export type Product = {
   updatedAt?: any;
 };
 
+export type SaleItem = {
+    productId: string;
+    productName: string;
+    quantity: number;
+    price: number; // price per unit
+}
+
 export type Sale = {
   id: string;
-  productId: string;
-  productName: string;
-  date?: string; // Kept for compatibility, but prefer createdAt
-  quantity: number;
+  items: SaleItem[];
+  productIds: string[];
   totalPrice: number;
+  paymentMethod: string;
   userId: string;
   createdAt: any;
 };
