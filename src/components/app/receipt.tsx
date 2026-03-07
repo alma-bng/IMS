@@ -1,0 +1,101 @@
+'use client';
+
+import React from 'react';
+import Image from 'next/image';
+import { format } from 'date-fns';
+
+type ReceiptItem = {
+  productName: string;
+  quantity: number;
+  price: number;
+};
+
+interface ReceiptProps {
+  order: {
+    id?: string;
+    items: ReceiptItem[];
+    totalPrice: number;
+    subtotal: number;
+    vat: number;
+    paymentMethod: string;
+    createdAt?: any;
+  };
+  cashierName?: string;
+}
+
+export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, cashierName }, ref) => {
+  const { id, items, totalPrice, subtotal, vat, paymentMethod, createdAt } = order;
+
+  return (
+    <div ref={ref} className="bg-white text-black p-4 w-[320px] mx-auto font-mono text-xs">
+      <div className="text-center space-y-2">
+        <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={60} height={60} className="mx-auto" />
+        <h2 className="text-base font-bold">IMS Kenya Flagship</h2>
+        <p>123 Biashara St, Nairobi</p>
+        <p>Tel: +254 700 123 456</p>
+      </div>
+      
+      <div className="border-t border-b border-dashed border-black my-2 py-1">
+        <div className="flex justify-between">
+          <span>Date:</span>
+          <span>{format(createdAt ? (createdAt.toDate ? createdAt.toDate() : createdAt) : new Date(), 'dd/MM/yy HH:mm')}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Receipt No:</span>
+          <span>{id || 'PREVIEW'}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>Cashier:</span>
+          <span>{cashierName || 'N/A'}</span>
+        </div>
+      </div>
+
+      <table className="w-full">
+        <thead>
+          <tr>
+            <th className="text-left py-1 font-bold">ITEM</th>
+            <th className="text-center font-bold">QTY</th>
+            <th className="text-right font-bold">TOTAL</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item, index) => (
+            <tr key={index}>
+              <td className="text-left py-0.5 align-top">{item.productName}</td>
+              <td className="text-center align-top">{item.quantity}</td>
+              <td className="text-right align-top">{(item.price * item.quantity).toFixed(2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="border-t border-dashed border-black my-2"></div>
+
+      <div className="space-y-1">
+        <div className="flex justify-between">
+          <span>Subtotal:</span>
+          <span>KES {subtotal.toFixed(2)}</span>
+        </div>
+        <div className="flex justify-between">
+          <span>VAT (16%):</span>
+          <span>KES {vat.toFixed(2)}</span>
+        </div>
+        <div className="border-t border-black my-1"></div>
+        <div className="flex justify-between font-bold text-sm">
+          <span>TOTAL:</span>
+          <span>KES {totalPrice.toFixed(2)}</span>
+        </div>
+      </div>
+
+      <div className="border-t border-dashed border-black my-2"></div>
+
+      <div className="text-center space-y-1">
+        <p>Paid via: {paymentMethod}</p>
+        <p className="font-bold pt-2">Thank You for Shopping With Us!</p>
+        <p>Goods once sold are not returnable.</p>
+      </div>
+    </div>
+  );
+});
+
+Receipt.displayName = "Receipt";

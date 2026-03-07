@@ -57,6 +57,10 @@
       "description": "Represents a single transaction with one or more products.",
       "type": "object",
       "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the sale record, matching the document ID."
+        },
         "items": {
           "type": "array",
           "items": {
@@ -114,6 +118,7 @@
         }
       },
       "required": [
+        "id",
         "items",
         "productIds",
         "subtotal",

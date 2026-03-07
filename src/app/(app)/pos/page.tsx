@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
@@ -12,12 +12,11 @@ import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, 
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth, useCollection, useFirestore, useMemoFirebase } from "@/firebase";
-import { Switch } from '@/components/ui/switch';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
+import { useReactToPrint } from 'react-to-print';
+import { Receipt } from '@/components/app/receipt';
 
 const PaystackIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -26,6 +25,16 @@ const PaystackIcon = (props: React.SVGProps<SVGSVGElement>) => (
 );
 
 type PaymentMethod = 'CASH' | 'CARD' | 'SCAN' | 'PAYSTACK';
+
+type CompletedOrder = {
+    id: string;
+    cart: CartItem[];
+    total: number;
+    subtotal: number;
+    vat: number;
+    paymentMethod: PaymentMethod;
+    createdAt: Date;
+};
 
 export default function POSPage() {
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -36,10 +45,16 @@ export default function POSPage() {
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
 
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-    const [lastCompletedOrder, setLastCompletedOrder] = useState<{ cart: CartItem[], total: number, paymentMethod: PaymentMethod } | null>(null);
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+    const [lastCompletedOrder, setLastCompletedOrder] = useState<CompletedOrder | null>(null);
 
     const { user, profile } = useAuth();
     const firestore = useFirestore();
+
+    const receiptRef = useRef<HTMLDivElement>(null);
+    const handlePrint = useReactToPrint({
+        content: () => receiptRef.current,
+    });
 
     const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
     const { data: allProducts, isLoading: productsLoading } = useCollection<Product>(productsRef);
@@ -105,6 +120,7 @@ export default function POSPage() {
         const saleDocRef = doc(salesCollectionRef);
 
         const saleData = {
+            id: saleDocRef.id,
             items: cart.map(item => ({
                 productId: item.product.id,
                 productName: item.product.name,
@@ -132,9 +148,13 @@ export default function POSPage() {
         try {
             await batch.commit();
             setLastCompletedOrder({
+                id: saleDocRef.id,
                 cart: [...cart],
                 total: totalPayable,
+                subtotal: cartSubtotal,
+                vat: vat,
                 paymentMethod: method,
+                createdAt: new Date(),
             });
             setIsCheckoutOpen(true);
             setCart([]);
@@ -319,12 +339,33 @@ export default function POSPage() {
                                 <Button variant={paymentMethod === 'PAYSTACK' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('PAYSTACK')}> <PaystackIcon className="h-6 w-6" />PAYSTACK</Button>
                             </CardContent>
                             <CardFooter className="flex-col gap-2">
-                                <Button className="w-full" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Make Payment</Button>
+                                <div className="grid grid-cols-2 gap-2 w-full">
+                                    <Button variant="outline" className="w-full" size="lg" onClick={() => setIsPreviewOpen(true)} disabled={cart.length === 0}>
+                                        <Printer className="mr-2 h-4 w-4" /> Preview Receipt
+                                    </Button>
+                                    <Button className="w-full" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Make Payment</Button>
+                                </div>
                             </CardFooter>
                         </Card>
                     </div>
                 </main>
             </div>
+
+            <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+                <DialogContent className="p-0 bg-transparent border-none shadow-none w-auto">
+                    <Receipt
+                        order={{
+                            items: cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
+                            totalPrice: totalPayable,
+                            subtotal: cartSubtotal,
+                            vat: vat,
+                            paymentMethod: paymentMethod,
+                            createdAt: new Date(),
+                        }}
+                        cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                    />
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={isCheckoutOpen} onOpenChange={(open) => { if (!open) handleNewSale() }}>
                 <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
@@ -344,8 +385,25 @@ export default function POSPage() {
                             <p className="text-sm text-muted-foreground mt-1">Paid via {lastCompletedOrder?.paymentMethod}</p>
                         </div>
                     </div>
+                     <div style={{ display: "none" }}>
+                        {lastCompletedOrder && (
+                            <Receipt
+                            ref={receiptRef}
+                            order={{
+                                id: lastCompletedOrder.id,
+                                items: lastCompletedOrder.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
+                                totalPrice: lastCompletedOrder.total,
+                                subtotal: lastCompletedOrder.subtotal,
+                                vat: lastCompletedOrder.vat,
+                                paymentMethod: lastCompletedOrder.paymentMethod,
+                                createdAt: lastCompletedOrder.createdAt,
+                            }}
+                            cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                            />
+                        )}
+                    </div>
                     <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
-                        <Button variant="outline">
+                        <Button variant="outline" onClick={handlePrint}>
                             <Printer className="mr-2 h-4 w-4" />
                             Print Receipt
                         </Button>
