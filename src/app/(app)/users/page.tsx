@@ -232,7 +232,7 @@ export default function UsersPage() {
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
-                            <AvatarImage src={`https://picsum.photos/seed/${user.id}/40/40`} alt={`${user.firstName} ${user.lastName}`} data-ai-hint="person face" />
+                            <AvatarImage src="/assets/user.png" alt={`${user.firstName} ${user.lastName}`} />
                             <AvatarFallback>{user.firstName?.[0]}{user.lastName?.[0]}</AvatarFallback>
                         </Avatar>
                         <div>

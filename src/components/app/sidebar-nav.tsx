@@ -75,7 +75,7 @@ export function SidebarNav() {
         <Separator className="my-2" />
         <div className="flex items-center gap-3 p-2">
           <Avatar className="h-9 w-9">
-              <AvatarImage src={`https://picsum.photos/seed/${profile?.id}/40/40`} data-ai-hint="person face" />
+              <AvatarImage src="/assets/user.png" alt={profile ? `${profile.firstName} ${profile.lastName}` : 'User Avatar'} />
               <AvatarFallback>{profile?.firstName?.[0]}{profile?.lastName?.[0]}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col text-sm">

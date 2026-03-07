@@ -46,7 +46,7 @@ export function RecentSales({ salesData, isLoading }: RecentSalesProps) {
             {recentSales.map(sale => (
               <div className="flex items-center" key={sale.id}>
                 <Avatar className="h-9 w-9">
-                  <AvatarImage src={`https://picsum.photos/seed/${sale.userId}/40/40`} alt="Avatar" data-ai-hint="person face"/>
+                  <AvatarImage src="/assets/user.png" alt="Avatar" />
                   <AvatarFallback>??</AvatarFallback>
                 </Avatar>
                 <div className="ml-4 space-y-1">
