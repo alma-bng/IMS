@@ -27,7 +27,7 @@ const profileSchema = z.object({
 type ProfileFormValues = z.infer<typeof profileSchema>;
 
 export default function SettingsPage() {
-  const { profile, isProfileLoading, user } = useAuth();
+  const { profile, isProfileLoading, user, role } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isSaving, setIsSaving] = useState(false);
@@ -148,21 +148,21 @@ export default function SettingsPage() {
             <CardHeader>
               <CardTitle>Store</CardTitle>
               <CardDescription>
-                Manage your store's information and settings.
+                Manage your store's information and settings. Only Super Admins can edit these details.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="store-name">Store Name</Label>
-                <Input id="store-name" defaultValue="IMS Kenya Flagship" />
+                <Input id="store-name" defaultValue="IMS Kenya Flagship" disabled={role !== 'super_admin'} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="store-address">Store Address</Label>
-                <Input id="store-address" defaultValue="123 Biashara St, Nairobi, Kenya" />
+                <Input id="store-address" defaultValue="123 Biashara St, Nairobi, Kenya" disabled={role !== 'super_admin'} />
               </div>
             </CardContent>
             <CardFooter>
-              <Button>Save Changes</Button>
+              <Button disabled={role !== 'super_admin'}>Save Changes</Button>
             </CardFooter>
           </Card>
         </TabsContent>
