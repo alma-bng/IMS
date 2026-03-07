@@ -1,7 +1,9 @@
 'use server';
 
-import { aiAssistant, AiAssistantInputSchema } from '@/ai/flows/ai-assistant-flow';
+import { aiAssistant } from '@/ai/flows/ai-assistant-flow';
 import { z } from 'zod';
+
+const AiAssistantInputSchema = z.string();
 
 export async function getAssistantResponse(query: string) {
   try {

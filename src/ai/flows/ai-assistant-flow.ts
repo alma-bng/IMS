@@ -10,10 +10,10 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
-export const AiAssistantInputSchema = z.string().describe("The user's query to the assistant.");
+const AiAssistantInputSchema = z.string().describe("The user's query to the assistant.");
 export type AiAssistantInput = z.infer<typeof AiAssistantInputSchema>;
 
-export const AiAssistantOutputSchema = z.string().describe("The assistant's conversational response.");
+const AiAssistantOutputSchema = z.string().describe("The assistant's conversational response.");
 export type AiAssistantOutput = z.infer<typeof AiAssistantOutputSchema>;
 
 export async function aiAssistant(input: AiAssistantInput): Promise<AiAssistantOutput> {
