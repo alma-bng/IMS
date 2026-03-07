@@ -22,7 +22,7 @@ const chartData = [
 
 type Message = {
     type: 'user' | 'assistant';
-    content: string;
+    content: React.ReactNode;
     chart?: boolean;
     timestamp?: string;
 };
@@ -30,24 +30,39 @@ type Message = {
 export default function AssistantPage() {
     const [messages, setMessages] = useState<Message[]>([
         {
-            type: 'user',
-            content: 'Show me sales trends for M-Pesa this week',
-            timestamp: 'Just now'
-        },
-        {
             type: 'assistant',
-            content: "Of course. M-Pesa sales have shown strong growth this week, particularly in the mid-day peak hours. The total volume processed via Lipa na M-Pesa is KES 245,850.00, which is a 12% increase compared to last week.",
-            chart: true
-        }
+            content: "Welcome to the IMS Assistant. I can help you with insights into your sales, inventory, and suppliers. What would you like to know?",
+            timestamp: "Just now",
+        },
     ]);
     const [inputValue, setInputValue] = useState('');
+    const [isSending, setIsSending] = useState(false);
 
-    const handleSendMessage = () => {
-        if (inputValue.trim()) {
-            setMessages(prev => [...prev, { type: 'user', content: inputValue.trim(), timestamp: 'Just now' }]);
-            setInputValue('');
-            // TODO: call an AI service
-        }
+    const handleSendMessage = async () => {
+        if (!inputValue.trim()) return;
+
+        setIsSending(true);
+        const userMessage: Message = { type: 'user', content: inputValue, timestamp: 'Just now' };
+        setMessages(prev => [...prev, userMessage]);
+
+        const currentInput = inputValue;
+        setInputValue('');
+        
+        // Simulate AI response
+        // TODO: Replace with actual AI call
+        setTimeout(() => {
+            const assistantResponse: Message = {
+                type: 'assistant',
+                content: (
+                    <div className="space-y-2">
+                        <p>This is a placeholder response for your query: <span className="font-semibold">"{currentInput}"</span></p>
+                        <p className="text-xs text-muted-foreground">The next step is to connect this UI to a Genkit flow to provide real answers from your data.</p>
+                    </div>
+                ),
+            };
+            setMessages(prev => [...prev, assistantResponse]);
+            setIsSending(false);
+        }, 1000);
     };
 
     return (
@@ -63,7 +78,7 @@ export default function AssistantPage() {
                     <nav className="space-y-1">
                         <a href="#" className="flex items-center gap-3 rounded-lg bg-primary/10 px-3 py-2 text-primary transition-all hover:text-primary">
                             <BarChart2 className="h-4 w-4" />
-                            Sales Trends: M-Pesa
+                            Sales Trends
                         </a>
                         <a href="#" className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary">
                             <AlertTriangle className="h-4 w-4" />
@@ -71,18 +86,18 @@ export default function AssistantPage() {
                         </a>
                         <a href="#" className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary">
                             <Truck className="h-4 w-4" />
-                            Supplier Audit - Nairobi
+                            Supplier Audit
                         </a>
                          <a href="#" className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary">
                             <FileText className="h-4 w-4" />
-                            Monthly Tax Report
+                            Monthly Report
                         </a>
                     </nav>
                      <h3 className="text-xs font-semibold text-muted-foreground tracking-wider pt-4">SUGGESTED QUERIES</h3>
                      <div className="space-y-2">
-                        <div className="border rounded-lg p-3 text-sm text-muted-foreground cursor-pointer hover:bg-muted">"Top selling items in Mombasa store"</div>
-                        <div className="border rounded-lg p-3 text-sm text-muted-foreground cursor-pointer hover:bg-muted">"Reorder point for Maize Flour"</div>
-                        <div className="border rounded-lg p-3 text-sm text-muted-foreground cursor-pointer hover:bg-muted">"Weekly cash vs M-Pesa split"</div>
+                        <div className="border rounded-lg p-3 text-sm text-muted-foreground cursor-pointer hover:bg-muted" onClick={() => setInputValue('Top selling items in the last 7 days')}>"Top selling items in the last 7 days"</div>
+                        <div className="border rounded-lg p-3 text-sm text-muted-foreground cursor-pointer hover:bg-muted" onClick={() => setInputValue('Which products are low on stock?')}>"Which products are low on stock?"</div>
+                        <div className="border rounded-lg p-3 text-sm text-muted-foreground cursor-pointer hover:bg-muted" onClick={() => setInputValue('Summarize sales for this week')}>"Summarize sales for this week"</div>
                      </div>
                 </div>
                 <Button variant="outline" className="w-full">
@@ -112,7 +127,7 @@ export default function AssistantPage() {
                                     </Avatar>
                                     <div className="max-w-2xl space-y-2">
                                         <div className="rounded-2xl border bg-background p-4 space-y-4">
-                                            <p className="text-sm">{message.content}</p>
+                                            <div className="text-sm">{message.content}</div>
                                             {message.chart && (
                                             <Card>
                                                     <CardHeader>
@@ -158,6 +173,21 @@ export default function AssistantPage() {
                             )}
                         </div>
                     ))}
+                    {isSending && (
+                        <div className="flex items-start gap-3">
+                            <Avatar className="w-8 h-8 border">
+                                <AvatarFallback><Bot className="w-4 h-4 text-primary"/></AvatarFallback>
+                            </Avatar>
+                            <div className="max-w-2xl space-y-2">
+                                <div className="rounded-2xl border bg-background p-4 space-y-4">
+                                   <div className="flex items-center gap-2 text-muted-foreground">
+                                        <Bot className="w-5 h-5 animate-pulse" />
+                                        <span className="text-sm italic">Assistant is typing...</span>
+                                   </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="border-t bg-background/95">
@@ -180,7 +210,7 @@ export default function AssistantPage() {
                             </div>
                             <div className="absolute right-3 top-3 flex items-center">
                                 <Button variant="ghost" size="icon" className="w-7 h-7"><Mic className="w-4 h-4"/></Button>
-                                <Button size="icon" className="w-8 h-8" onClick={handleSendMessage} disabled={!inputValue.trim()}>
+                                <Button size="icon" className="w-8 h-8" onClick={handleSendMessage} disabled={!inputValue.trim() || isSending}>
                                     <Send className="w-4 h-4" />
                                 </Button>
                             </div>
