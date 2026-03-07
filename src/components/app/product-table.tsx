@@ -71,7 +71,6 @@ export function ProductTable({ data }: ProductTableProps) {
 
   const [imageFile, setImageFile] = React.useState<File | null>(null);
   const [imagePreview, setImagePreview] = React.useState<string | null>(null);
-  const [isUploading, setIsUploading] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleOpenDialog = (product?: Product) => {
@@ -90,7 +89,6 @@ export function ProductTable({ data }: ProductTableProps) {
     setIsDialogOpen(false);
     setImageFile(null);
     setImagePreview(null);
-    setIsUploading(false);
   };
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -105,62 +103,80 @@ export function ProductTable({ data }: ProductTableProps) {
     }
   };
   
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!firestore) return;
-    setIsUploading(true);
 
     const formData = new FormData(event.currentTarget);
-    let imageUrl = editingProduct?.image || '/assets/placeholder.svg';
+
+    // Immediately close dialog.
+    handleCloseDialog();
     
-    const newDocRef = editingProduct ? null : doc(collection(firestore, "products"));
-    const docId = editingProduct ? editingProduct.id : newDocRef!.id;
+    // Show a toast that we are saving. We'll update this toast later.
+    const { id: toastId, update: updateToast } = toast({
+      title: "Saving product...",
+      description: "Your product is being saved in the background.",
+    });
 
-    // Step 1: Handle image upload if a new file is selected
-    if (imageFile) {
-        const storage = getStorage();
-        const imagePath = `products/${docId}/${imageFile.name}`;
-        const imageRef = storageRef(storage, imagePath);
+    const docRef = editingProduct
+      ? doc(firestore, "products", editingProduct.id)
+      : doc(collection(firestore, "products"));
 
-        try {
-            const uploadTask = await uploadBytesResumable(imageRef, imageFile);
-            imageUrl = await getDownloadURL(uploadTask.ref);
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: "Upload Failed", description: error.message });
-            setIsUploading(false);
-            return;
+    const saveProductData = (imageUrl: string) => {
+        const productData = {
+          name: formData.get('name') as string,
+          sku: formData.get('sku') as string,
+          category: formData.get('category') as string,
+          stock: Number(formData.get('stock')),
+          price: Number(formData.get('price')),
+          supplier: formData.get('supplier') as string,
+          image: imageUrl,
+        };
+
+        if (editingProduct) {
+          updateDocumentNonBlocking(docRef, {
+            ...productData,
+            updatedAt: serverTimestamp(),
+          });
+          updateToast({ id: toastId, title: "Product Updated", description: `${productData.name} has been successfully updated.` });
+        } else {
+          setDocumentNonBlocking(docRef, {
+            ...productData,
+            id: docRef.id,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          updateToast({ id: toastId, title: "Product Added", description: `${productData.name} has been successfully added.` });
         }
-    }
-
-    const productData = {
-      name: formData.get('name') as string,
-      sku: formData.get('sku') as string,
-      category: formData.get('category') as string,
-      stock: Number(formData.get('stock')),
-      price: Number(formData.get('price')),
-      supplier: formData.get('supplier') as string,
-      image: imageUrl,
     };
 
-    if (editingProduct) {
-      const docRef = doc(firestore, "products", editingProduct.id);
-      updateDocumentNonBlocking(docRef, {
-        ...productData,
-        updatedAt: serverTimestamp(),
-      });
-      toast({ title: "Product Updated", description: `${productData.name} has been successfully updated.` });
+    if (imageFile) {
+        const storage = getStorage();
+        const imagePath = `products/${docRef.id}/${imageFile.name}`;
+        const imageRef = storageRef(storage, imagePath);
+        const uploadTask = uploadBytesResumable(imageRef, imageFile);
+
+        uploadTask.on('state_changed', 
+          (snapshot) => {
+            // Optional: Show upload progress in toast
+            const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+            updateToast({ id: toastId, title: "Uploading image...", description: `Progress: ${Math.round(progress)}%` });
+          }, 
+          (error) => {
+            updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: error.message });
+          }, 
+          () => {
+            getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
+              saveProductData(downloadURL);
+            }).catch((error) => {
+              updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: "Could not get image URL." });
+            });
+          }
+        );
     } else {
-      setDocumentNonBlocking(newDocRef!, {
-        ...productData,
-        id: newDocRef!.id,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      toast({ title: "Product Added", description: `${productData.name} has been successfully added.` });
+        const imageUrl = editingProduct?.image || '/assets/placeholder.svg';
+        saveProductData(imageUrl);
     }
-    
-    setIsUploading(false);
-    handleCloseDialog();
   };
 
   const handleDelete = (productId: string) => {
@@ -350,11 +366,8 @@ export function ProductTable({ data }: ProductTableProps) {
                     </div>
                 </div>
                 <DialogFooter className="pt-4 border-t">
-                    <Button type="button" variant="outline" onClick={handleCloseDialog} disabled={isUploading}>Cancel</Button>
-                    <Button type="submit" disabled={isUploading}>
-                        {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                        Save changes
-                    </Button>
+                    <Button type="button" variant="outline" onClick={handleCloseDialog}>Cancel</Button>
+                    <Button type="submit">Save changes</Button>
                 </DialogFooter>
             </form>
             </DialogContent>
@@ -362,4 +375,5 @@ export function ProductTable({ data }: ProductTableProps) {
     </div>
   );
 }
+
 
