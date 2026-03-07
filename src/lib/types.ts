@@ -24,6 +24,8 @@ export type Sale = {
   id: string;
   items: SaleItem[];
   productIds: string[];
+  subtotal: number;
+  vat: number;
   totalPrice: number;
   paymentMethod: string;
   userId: string;

@@ -90,9 +90,9 @@ export default function POSPage() {
     const clearCart = () => setCart([]);
 
     const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-    const tax = cartSubtotal * 0.05;
+    const vat = cartSubtotal * 0.16;
     const discount = 0; // Simplified for now
-    const totalPayable = cartSubtotal + tax - discount;
+    const totalPayable = cartSubtotal + vat - discount;
 
     const finalizeSale = async (method: PaymentMethod, transactionRef?: string) => {
         if (!firestore || !user || cart.length === 0) {
@@ -112,6 +112,8 @@ export default function POSPage() {
                 price: item.product.price,
             })),
             productIds: cart.map(item => item.product.id),
+            subtotal: cartSubtotal,
+            vat: vat,
             totalPrice: totalPayable,
             paymentMethod: method,
             userId: user.uid,
@@ -294,8 +296,8 @@ export default function POSPage() {
                                         <span>KES {cartSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
                                     <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Tax (5%)</span>
-                                        <span>KES {tax.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                        <span className="text-muted-foreground">VAT (16%)</span>
+                                        <span>KES {vat.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                                     </div>
                                 </div>
                                 <Separator />
