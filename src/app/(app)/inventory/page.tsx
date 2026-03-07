@@ -9,7 +9,8 @@ import { LayoutGrid, HardDrive, Sofa, Shirt, AlertTriangle, XCircle, Search, Dow
 import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import type { Product } from "@/lib/types";
-import { Card, CardContent, CardFooter, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { useToast } from "@/hooks/use-toast";
@@ -326,3 +327,5 @@ function ProductTableSkeleton() {
         </Card>
     )
 }
+
+    
