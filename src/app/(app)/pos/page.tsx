@@ -8,331 +8,274 @@ import { Badge } from '@/components/ui/badge';
 import type { CartItem, Product } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, Filter, ScanLine, CreditCard, Smartphone, HandCoins, ShoppingCart, Printer, CheckCircle } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, GripVertical } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCollection, useFirestore, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking, useAuth } from "@/firebase";
-import { collection, doc, serverTimestamp, increment } from "firebase/firestore";
-import { Skeleton } from '@/components/ui/skeleton';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useAuth } from "@/firebase";
+import { Switch } from '@/components/ui/switch';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-const categories = ["All Items", "Electronics", "Accessories", "Office Supplies", "Peripherals", "Gaming", "Audio", "Displays"];
-type PaymentMethod = 'CASH' | 'CARD' | 'M-PESA' | 'AIRTEL MONEY';
+type PaymentMethod = 'CASH' | 'CARD' | 'SCAN';
 
-const getImageHint = (imageUrl: string) => {
-    const image = PlaceHolderImages.find(p => p.imageUrl === imageUrl);
-    return image ? image.imageHint : 'product';
-};
+// MOCK DATA for products to add to cart
+const mockProducts: Product[] = [
+    { id: 'prod-1', name: 'Lumera Facewash', sku: '1235667', price: 10.00, stock: 345, image: 'https://picsum.photos/seed/face/200', category: 'Health' },
+    { id: 'prod-2', name: 'Aci Pure Premium Rice', sku: '1235667', price: 150.00, stock: 345, image: 'https://picsum.photos/seed/rice/200', category: 'Food' },
+    { id: 'prod-3', name: 'EcoClean Detergent', sku: '9876543', price: 25.00, stock: 200, image: 'https://picsum.photos/seed/detergent/200', category: 'Home' },
+    { id: 'prod-4', name: 'FreshBrew Coffee', sku: '4567890', price: 75.00, stock: 150, image: 'https://picsum.photos/seed/coffee/200', category: 'Food' },
+];
 
 export default function POSPage() {
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([
+      { product: mockProducts[0], quantity: 3 },
+      { product: mockProducts[1], quantity: 10 },
+      { product: mockProducts[2], quantity: 3 },
+      { product: mockProducts[3], quantity: 2 },
+  ]);
   const { toast } = useToast();
-  const [activeCategory, setActiveCategory] = useState('All Items');
-  const [searchTerm, setSearchTerm] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [lastCompletedOrder, setLastCompletedOrder] = useState<{ cart: CartItem[], total: number, paymentMethod: PaymentMethod } | null>(null);
 
-  const firestore = useFirestore();
   const { user } = useAuth();
+  
+  const updateQuantity = (productId: string, newQuantity: number) => {
+    const itemInCart = cart.find(item => item.product.id === productId);
+    if (!itemInCart) return;
 
-  const productsRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'products');
-  }, [firestore]);
-
-  const { data: products, isLoading: productsLoading } = useCollection<Product>(productsRef);
-
-  const addToCart = (product: Product) => {
-    if (product.stock === 0) {
-        toast({
-            variant: "destructive",
-            title: "Out of Stock",
-            description: `${product.name} is currently unavailable.`,
-        });
-        return;
-    }
-    setCart(prevCart => {
-      const existingItem = prevCart.find(item => item.product.id === product.id);
-      if (existingItem) {
-        if (existingItem.quantity >= product.stock) {
-            toast({
-                variant: "destructive",
-                title: "Stock Limit Reached",
-                description: `You cannot add more ${product.name} than is available in stock.`,
-            });
-            return prevCart;
-        }
-        return prevCart.map(item =>
-          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-        );
-      }
-      return [...prevCart, { product, quantity: 1 }];
-    });
-  };
-
-  const updateQuantity = (productId: string, quantity: number) => {
-    const productInCart = cart.find(item => item.product.id === productId);
-    if (!productInCart) return;
-
-    const productStock = productInCart.product.stock;
-
-    if (quantity > productStock) {
-        toast({
-            variant: "destructive",
-            title: "Stock Limit Reached",
-            description: `Only ${productStock} units of ${productInCart.product.name} are available.`,
-        });
-        setCart(cart.map(item => item.product.id === productId ? { ...item, quantity: productStock } : item));
+    if (newQuantity > itemInCart.product.stock) {
+        toast({ variant: 'destructive', title: `Only ${itemInCart.product.stock} in stock!` });
         return;
     }
 
-    if (quantity <= 0) {
-      removeFromCart(productId);
+    if (newQuantity <= 0) {
+        setCart(currentCart => currentCart.filter(item => item.product.id !== productId));
     } else {
-      setCart(cart.map(item => item.product.id === productId ? { ...item, quantity } : item));
+        setCart(currentCart => currentCart.map(item => item.product.id === productId ? { ...item, quantity: newQuantity } : item));
     }
   };
 
-  const removeFromCart = (productId: string) => {
-    setCart(cart.filter(item => item.product.id !== productId));
-  };
-
-  const clearCart = () => {
-    setCart([]);
-  }
+  const clearCart = () => setCart([]);
 
   const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const tax = cartSubtotal * 0.16; // 16% VAT
-  const discount = 0; // Placeholder
-  const cartTotal = cartSubtotal + tax - discount;
+  const tax = cartSubtotal * 0.05;
+  const discount = 338.00;
+  const total = cartSubtotal + tax;
+  const totalPayable = total - discount;
 
   const handleCheckout = () => {
-    if (cart.length === 0 || !firestore || !user) {
-      toast({
-        variant: "destructive",
-        title: "Empty Cart",
-        description: "Please add items to the cart before checkout.",
-      });
+    if (cart.length === 0 || !user) {
+      toast({ variant: "destructive", title: "Empty Cart" });
       return;
     }
-
-    const salesCollectionRef = collection(firestore, "sales");
-
-    // Process each item in the cart
-    cart.forEach(item => {
-      // 1. Create a sale document
-      const saleData = {
-        productId: item.product.id,
-        productName: item.product.name,
-        quantity: item.quantity,
-        totalPrice: item.product.price * item.quantity,
-        userId: user.uid,
-        createdAt: serverTimestamp(),
-      };
-      addDocumentNonBlocking(salesCollectionRef, saleData);
-
-      // 2. Decrement product stock
-      const productDocRef = doc(firestore, "products", item.product.id);
-      updateDocumentNonBlocking(productDocRef, {
-        stock: increment(-item.quantity)
-      });
-    });
-
     setLastCompletedOrder({
       cart: [...cart],
-      total: cartTotal,
+      total: totalPayable,
       paymentMethod: paymentMethod,
     });
     setIsCheckoutOpen(true);
     setCart([]);
   };
-
-  const handlePrintReceipt = () => {
-    toast({
-        title: "Printing Receipt...",
-        description: "This is a placeholder for a real print action.",
-    });
-  }
   
   const handleNewSale = () => {
       setIsCheckoutOpen(false);
       setLastCompletedOrder(null);
   }
 
-  const filteredProducts = (products || []).filter(p => {
-    const categoryMatch = activeCategory === 'All Items' || p.category === activeCategory;
-    const searchMatch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.sku.toLowerCase().includes(searchTerm.toLowerCase());
-    return categoryMatch && searchMatch;
-  });
-
-  const getStockBadge = (stock: number) => {
-    if (stock <= 0) return <Badge variant="destructive" className="absolute top-2 left-2 shadow-md">OUT OF STOCK</Badge>;
-    if (stock < 10) return <Badge variant="secondary" className="absolute top-2 left-2 bg-amber-500 text-black shadow-md border-amber-600">LOW STOCK</Badge>;
-    return <Badge className="absolute top-2 left-2 bg-green-600 border-green-700 shadow-md">IN STOCK</Badge>;
-  }
-
   return (
     <>
-    <div className="flex h-full flex-col">
-      <header className="sticky top-16 lg:top-0 z-10 flex h-auto min-h-16 items-center gap-4 border-b bg-background/95 px-4 backdrop-blur-sm sm:px-6 flex-wrap">
-        <h1 className="text-xl font-semibold md:text-2xl whitespace-nowrap">Point of Sale Terminal</h1>
-        <div className="relative ml-auto flex-1 md:grow-0">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="Search products by name or SKU..."
-            className="w-full rounded-lg bg-muted pl-8 md:w-[200px] lg:w-[320px]"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-        </div>
-        <Button variant="outline" size="sm" className="h-9 gap-1">
-          <Filter className="h-3.5 w-3.5" />
-          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Filter</span>
-        </Button>
-        <Button size="sm" className="h-9 gap-1">
-          <ScanLine className="h-3.5 w-3.5" />
-          <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">Scan Item</span>
-        </Button>
-      </header>
-
-      <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 lg:flex-row">
-        {/* Product Grid */}
-        <div className="grid flex-1 items-start gap-4 md:gap-8">
-          <div className="w-full overflow-x-auto pb-2 -mb-2">
-            <div className="flex gap-2 flex-nowrap">
-              {categories.map(cat => (
-                <Button key={cat} variant={activeCategory === cat ? 'default' : 'outline'} onClick={() => setActiveCategory(cat)} className="shrink-0">{cat}</Button>
-              ))}
-            </div>
+      <div className="flex h-full flex-col bg-muted/40">
+        <header className="sticky top-16 lg:top-0 z-10 flex h-auto min-h-16 items-center gap-4 border-b bg-background px-4 sm:px-6 flex-wrap">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="Search by product name, barcode, SKU"
+              className="w-full rounded-lg bg-muted pl-8 md:w-full"
+            />
           </div>
+          <Button variant="outline" size="lg" className="h-10 gap-2">
+            <GripVertical className="h-4 w-4" />
+          </Button>
+          <Button variant="outline" size="lg" className="h-10 gap-2">
+            <ScanLine className="h-4 w-4" />
+            <span>Scan Barcode</span>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline" className='h-10 gap-2'>
+                    <Avatar className='w-6 h-6'>
+                        <AvatarImage src='https://picsum.photos/seed/biller/40/40' />
+                        <AvatarFallback>JP</AvatarFallback>
+                    </Avatar>
+                    <span>James Potter</span>
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuItem>John Kamau</DropdownMenuItem>
+                <DropdownMenuItem>Sarah Otieno</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </header>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-            {productsLoading ? (
-              [...Array(10)].map((_, i) => (
-                  <Card key={i} className="overflow-hidden flex flex-col">
-                      <Skeleton className="w-full h-auto aspect-square"/>
-                      <CardContent className="p-3 flex-1 flex flex-col justify-between">
-                          <Skeleton className="h-4 w-3/4 mb-1" />
-                          <Skeleton className="h-3 w-1/2" />
-                          <Skeleton className="h-5 w-1/3 mt-2" />
-                      </CardContent>
-                  </Card>
-              ))
-            ) : (
-              filteredProducts.map(product => (
-                <Card 
-                  key={product.id} 
-                  className={`overflow-hidden flex flex-col group transition-all duration-200 hover:shadow-lg hover:-translate-y-1 ${product.stock > 0 ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}`} 
-                  onClick={() => product.stock > 0 && addToCart(product)}
-                >
-                  <div className="relative">
-                    {getStockBadge(product.stock)}
-                    <Image src={product.image} alt={product.name} width={200} height={200} className="w-full h-auto aspect-square object-cover" data-ai-hint={getImageHint(product.image)} />
-                    {product.stock > 0 && (
-                      <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                        <Plus className="h-10 w-10 text-white"/>
-                      </div>
-                    )}
-                  </div>
-                  <CardContent className="p-3 flex-1 flex flex-col justify-between">
-                    <div>
-                      <h3 className="font-semibold text-sm leading-tight line-clamp-2">{product.name}</h3>
-                      <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+        <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 lg:flex-row">
+          {/* Order Details */}
+          <div className="flex-1">
+            <Card>
+                <CardHeader>
+                    <div className='flex justify-between items-center'>
+                        <CardTitle className="flex items-center gap-2">
+                            Order Details
+                            <Badge variant="secondary">{cart.length} items</Badge>
+                        </CardTitle>
+                        <Button variant="link" className='text-destructive' onClick={clearCart}>
+                            <X className='w-4 h-4 mr-1'/> Clear All
+                        </Button>
                     </div>
-                    <p className="text-base font-bold text-primary mt-2">KES {product.price.toLocaleString()}</p>
-                  </CardContent>
-                </Card>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Cart */}
-        <div className="sticky top-32 h-fit lg:max-w-md xl:max-w-lg w-full">
-            <Card className="flex flex-col">
-                <CardHeader className="flex flex-row justify-between items-center p-4">
-                <CardTitle className="text-lg">Current Order</CardTitle>
-                <Button variant="link" className="text-destructive h-auto p-0" onClick={clearCart} disabled={cart.length === 0}>CLEAR ALL</Button>
                 </CardHeader>
-                <CardContent className="p-4 pt-0 flex-1 space-y-4 overflow-y-auto max-h-[calc(100vh-500px)] lg:max-h-[calc(100vh-450px)]">
-                {cart.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground py-8">
-                        <ShoppingCart className="h-12 w-12 mb-4" />
-                        <p className="font-medium">Your cart is empty.</p>
-                        <p className="text-sm">Click on a product to add it to the order.</p>
+                <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className='w-[60%]'>Product</TableHead>
+                                    <TableHead>Price</TableHead>
+                                    <TableHead>Quantity</TableHead>
+                                    <TableHead>Subtotal</TableHead>
+                                    <TableHead className='text-right'>Action</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                <TableRow>
+                                    <TableCell>
+                                        <Input placeholder="Add a Custom Product Name" className="border-none focus-visible:ring-0"/>
+                                    </TableCell>
+                                    <TableCell>
+                                        <Input type="number" placeholder="Enter Price" className="border-none focus-visible:ring-0" />
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <Button variant="ghost" size="icon" className="w-6 h-6"><Minus className="w-3 h-3" /></Button>
+                                            <span>1</span>
+                                            <Button variant="ghost" size="icon" className="w-6 h-6"><Plus className="w-3 h-3" /></Button>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell></TableCell>
+                                    <TableCell></TableCell>
+                                </TableRow>
+                                {cart.map(item => (
+                                    <TableRow key={item.product.id}>
+                                        <TableCell>
+                                            <div className="flex items-center gap-3">
+                                                <Image src={item.product.image} alt={item.product.name} width={40} height={40} className='rounded-md' />
+                                                <div>
+                                                    <p className='font-medium'>{item.product.name}</p>
+                                                    <p className='text-xs text-muted-foreground'>SKU: {item.product.sku} | Stock: {item.product.stock}</p>
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>KES {item.product.price.toFixed(2)}</TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
+                                                    <Minus className="h-3 w-3" />
+                                                </Button>
+                                                <span className="text-sm w-4 text-center">{item.quantity}</span>
+                                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
+                                                    <Plus className="h-3 w-3" />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className='font-semibold'>KES {(item.product.price * item.quantity).toFixed(2)}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button variant="ghost" size="icon" onClick={() => updateQuantity(item.product.id, 0)}>
+                                                <Trash2 className="w-4 h-4 text-destructive" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </div>
-                ) : (
-                    cart.map(item => (
-                    <div key={item.product.id} className="flex items-center gap-4">
-                        <Image src={item.product.image} alt={item.product.name} width={56} height={56} className="rounded-lg object-cover" data-ai-hint={getImageHint(item.product.image)} />
-                        <div className="flex-1">
-                        <p className="font-medium text-sm line-clamp-1">{item.product.name}</p>
-                        <p className="text-xs text-muted-foreground">KES {item.product.price.toLocaleString()}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
-                                <Minus className="h-3 w-3" />
-                            </Button>
-                            <span className="text-sm w-4 text-center">{item.quantity}</span>
-                            <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
-                                <Plus className="h-3 w-3" />
-                            </Button>
-                        </div>
-                        </div>
-                        <div className="text-right">
-                            <p className="font-semibold text-sm">KES {(item.product.price * item.quantity).toLocaleString()}</p>
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive mt-1" onClick={() => removeFromCart(item.product.id)}>
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
-                        </div>
-                    </div>
-                    ))
-                )}
                 </CardContent>
-                <CardFooter className="flex flex-col gap-3 border-t p-4">
-                    <div className="flex gap-2 w-full">
-                        <Input placeholder="Promo code" className="flex-grow" />
-                        <Button variant="outline">Apply</Button>
+            </Card>
+          </div>
+
+          {/* Invoice */}
+          <div className="sticky top-32 h-fit lg:max-w-md w-full space-y-4">
+              <Card>
+                <CardHeader className="flex flex-row justify-between items-center">
+                    <CardTitle>Invoice</CardTitle>
+                    <span className="text-muted-foreground font-mono text-sm">#12456</span>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="flex gap-2">
+                        <Input placeholder="Customer ID" className="flex-grow bg-muted" />
+                        <Button variant="secondary" className="whitespace-nowrap"><Plus className="w-4 h-4 mr-2"/>New User</Button>
                     </div>
-                    <Separator className="my-1"/>
-                    <div className="w-full space-y-1 text-sm">
-                        <div className="flex justify-between">
+                    <Separator />
+                     <div className="space-y-2 text-sm">
+                        <h4 className="font-semibold">Payment summary</h4>
+                         <div className="flex justify-between">
                             <span className="text-muted-foreground">Subtotal</span>
                             <span>KES {cartSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
-                        <div className="flex justify-between">
-                            <span className="text-muted-foreground">Tax (16% VAT)</span>
+                         <div className="flex justify-between">
+                            <span className="text-muted-foreground">Tax (5%)</span>
                             <span>KES {tax.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                        <div className="flex gap-2">
+                            <Input placeholder="Promo Code" className="flex-grow bg-muted" />
+                            <Button variant="secondary">Apply</Button>
+                        </div>
+                    </div>
+                    <Separator />
+                     <div className="space-y-2 text-sm">
+                         <div className="flex justify-between">
+                            <span className="text-muted-foreground">Total</span>
+                            <span>KES {total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
                         <div className="flex justify-between">
                             <span className="text-muted-foreground">Discount</span>
-                            <span className="text-chart-2">-KES {discount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                            <span className="text-destructive">-KES {discount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                        </div>
+                         <div className="flex justify-between items-center">
+                            <span className="text-muted-foreground">Roundoff</span>
+                             <Switch />
                         </div>
                     </div>
-                    <Separator className="my-1"/>
-                    <div className="w-full flex justify-between font-bold text-lg">
-                    <span>Total Payable</span>
-                    <span>KES {cartTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <Separator />
+                    <div className="flex justify-between font-bold text-lg">
+                        <span>Total Payable</span>
+                        <span>KES {totalPayable.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                     </div>
-                    <Separator className="my-1"/>
-                    <div>
-                        <h4 className="text-sm font-medium mb-2 text-muted-foreground">PAYMENT METHOD</h4>
-                        <div className="grid grid-cols-2 gap-2">
-                            <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} onClick={() => setPaymentMethod('CASH')}> <HandCoins className="mr-2 h-4 w-4"/>CASH</Button>
-                            <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} onClick={() => setPaymentMethod('CARD')}> <CreditCard className="mr-2 h-4 w-4"/>CARD</Button>
-                            <Button variant={paymentMethod === 'M-PESA' ? 'default' : 'outline'} onClick={() => setPaymentMethod('M-PESA')}> <Smartphone className="mr-2 h-4 w-4"/>M-PESA</Button>
-                            <Button variant={paymentMethod === 'AIRTEL MONEY' ? 'default' : 'outline'} onClick={() => setPaymentMethod('AIRTEL MONEY')}> <Smartphone className="mr-2 h-4 w-4"/>AIRTEL MONEY</Button>
-                        </div>
-                    </div>
+                </CardContent>
+              </Card>
 
-                    <Button className="w-full mt-2" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Complete Transaction</Button>
-                </CardFooter>
-            </Card>
-        </div>
-      </main>
-    </div>
+              <Card>
+                  <CardHeader>
+                      <CardTitle>Select Payment Method</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-3 gap-4">
+                    <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CASH')}> <HandCoins className="h-6 w-6"/>CASH</Button>
+                    <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CARD')}> <CreditCard className="h-6 w-6"/>CARD</Button>
+                    <Button variant={paymentMethod === 'SCAN' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('SCAN')}> <ScanLine className="h-6 w-6"/>SCAN</Button>
+                  </CardContent>
+                  <CardFooter className="flex-col gap-2">
+                    <Button className="w-full" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>Make Payment</Button>
+                    <div className="grid grid-cols-2 gap-2 w-full">
+                        <Button variant="outline" size="lg" className="bg-amber-400 text-amber-900 hover:bg-amber-500 border-amber-500">Hold</Button>
+                        <Button variant="destructive" size="lg">Cancel</Button>
+                    </div>
+                  </CardFooter>
+              </Card>
+          </div>
+        </main>
+      </div>
+
     <Dialog open={isCheckoutOpen} onOpenChange={(open) => { if (!open) handleNewSale() }}>
         <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
@@ -352,7 +295,7 @@ export default function POSPage() {
             </div>
           </div>
           <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
-            <Button variant="outline" onClick={handlePrintReceipt}>
+            <Button variant="outline">
                 <Printer className="mr-2 h-4 w-4" />
                 Print Receipt
             </Button>
@@ -366,3 +309,4 @@ export default function POSPage() {
     </>
   );
 }
+    
