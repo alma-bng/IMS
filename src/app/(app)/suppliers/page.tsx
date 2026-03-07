@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Star, Plus, MoreVertical, Search, ListFilter, FileDown, Briefcase, FileText } from "lucide-react";
+import { Star, Plus, MoreVertical, Search, ListFilter, FileDown, Briefcase, FileText, BarChart2 } from "lucide-react";
 import { KpiCard } from "@/components/app/kpi-card";
 
 // MOCK DATA
@@ -60,7 +60,7 @@ const getPOStatusBadge = (status: string) => {
 
 export default function SuppliersPage() {
   return (
-    <div className="space-y-6">
+    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
       <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Supplier Management</h2>
@@ -94,9 +94,23 @@ export default function SuppliersPage() {
       </div>
 
       <Tabs defaultValue="suppliers">
-        <TabsList>
-          <TabsTrigger value="suppliers">All Suppliers</TabsTrigger>
-          <TabsTrigger value="purchase-orders">Purchase Orders</TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+            <TabsTrigger value="suppliers">
+                <Briefcase className="mr-2 h-4 w-4" />
+                Suppliers
+            </TabsTrigger>
+            <TabsTrigger value="purchase-orders">
+                <FileText className="mr-2 h-4 w-4" />
+                Purchase Orders
+            </TabsTrigger>
+            <TabsTrigger value="analytics">
+                <BarChart2 className="mr-2 h-4 w-4" />
+                Analytics
+            </TabsTrigger>
+            <TabsTrigger value="contracts">
+                <Briefcase className="mr-2 h-4 w-4" />
+                Contracts
+            </TabsTrigger>
         </TabsList>
         
         <TabsContent value="suppliers" className="pt-4">
@@ -252,6 +266,50 @@ export default function SuppliersPage() {
                         <Button variant="outline" size="sm">Next</Button>
                     </div>
                 </CardFooter>
+            </Card>
+        </TabsContent>
+
+        <TabsContent value="analytics" className="pt-4">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Supplier Analytics</CardTitle>
+                    <CardDescription>
+                    Detailed performance metrics and analytics for your supply chain partners.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-center">
+                        <div>
+                        <BarChart2 className="mx-auto h-12 w-12 text-muted-foreground" />
+                        <h3 className="mt-4 text-lg font-semibold">Analytics Coming Soon</h3>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            In-depth supplier performance dashboards will be available here.
+                        </p>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </TabsContent>
+
+        <TabsContent value="contracts" className="pt-4">
+            <Card>
+                <CardHeader>
+                    <CardTitle>Supplier Contracts</CardTitle>
+                    <CardDescription>
+                    Manage contracts, agreements, and terms with your suppliers.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-center">
+                        <div>
+                        <Briefcase className="mx-auto h-12 w-12 text-muted-foreground" />
+                        <h3 className="mt-4 text-lg font-semibold">Contract Management Coming Soon</h3>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                            A centralized place to store and track your supplier contracts.
+                        </p>
+                        </div>
+                    </div>
+                </CardContent>
             </Card>
         </TabsContent>
       </Tabs>
