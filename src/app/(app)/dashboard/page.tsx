@@ -1,9 +1,12 @@
 
 'use client';
 
+import React, { useEffect } from 'react';
+import { useAuth } from '@/components/app/auth-provider';
+import { useRouter } from 'next/navigation';
 import { KpiCard } from "@/components/app/kpi-card";
 import { ProductPerformanceChart } from "@/components/app/product-performance-chart";
-import { DollarSign, Users, CreditCard, Activity, Download } from "lucide-react";
+import { DollarSign, Users, CreditCard, Activity, Download, Loader2 } from "lucide-react";
 import { DateRangePicker } from "@/components/app/date-range-picker";
 import { RecentSales } from "@/components/app/recent-sales";
 import { Button } from "@/components/ui/button";
@@ -12,15 +15,34 @@ import { collection, query, orderBy } from "firebase/firestore";
 import type { Sale } from "@/lib/types";
 
 export default function DashboardPage() {
+  const { role, isProfileLoading } = useAuth();
+  const router = useRouter();
   const firestore = useFirestore();
-  
+
+  const canViewDashboard = !isProfileLoading && role && role !== 'cashier';
+
+  // Only run the query if the user has permission
   const salesRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canViewDashboard) return null;
     // Query for all sales, ordered by creation date
     return query(collection(firestore, "sales"), orderBy("createdAt", "desc"));
-  }, [firestore]);
+  }, [firestore, canViewDashboard]);
 
   const { data: sales, isLoading: salesLoading } = useCollection<Sale>(salesRef);
+
+  useEffect(() => {
+    if (!isProfileLoading && role === 'cashier') {
+      router.replace('/pos');
+    }
+  }, [role, isProfileLoading, router]);
+
+  if (isProfileLoading || !canViewDashboard) {
+    return (
+      <div className="flex h-[80vh] w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
 
   const totalRevenue = sales ? sales.reduce((sum, sale) => sum + sale.totalPrice, 0) : 0;
   const totalSales = sales ? sales.length : 0;
