@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState } from 'react';
@@ -47,8 +46,6 @@ import {
   ListFilter,
   Loader2,
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight
 } from "lucide-react";
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -57,18 +54,35 @@ const getRoleUi = (role: UserRole) => {
     const roleDetails = ALL_ROLES.find(r => r.value === role);
     const label = roleDetails ? roleDetails.label : role;
     
+    // Custom colors from the image
     switch (role) {
         case 'super_admin':
         case 'admin':
-            return <Badge className="bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 capitalize">{label}</Badge>;
+            return <Badge className="bg-blue-100 text-blue-800 border-transparent hover:bg-blue-200 capitalize font-medium">{label}</Badge>;
         case 'cashier':
-            return <Badge className="bg-chart-2/10 text-chart-2 border-chart-2/20 hover:bg-chart-2/20 capitalize">{label}</Badge>;
+            return <Badge className="bg-green-100 text-green-800 border-transparent hover:bg-green-200 capitalize font-medium">{label}</Badge>;
         case 'inventory_manager':
-            return <Badge className="bg-chart-5/10 text-chart-5 border-chart-5/20 hover:bg-chart-5/20 capitalize">{label}</Badge>;
+            return <Badge className="bg-yellow-100 text-yellow-800 border-transparent hover:bg-yellow-200 capitalize font-medium">{label}</Badge>;
         case 'finance':
-            return <Badge className="bg-chart-4/10 text-chart-4 border-chart-4/20 hover:bg-chart-4/20 capitalize">{label}</Badge>;
+            return <Badge className="bg-purple-100 text-purple-800 border-transparent hover:bg-purple-200 capitalize font-medium">{label}</Badge>;
         default:
             return <Badge variant="outline" className="capitalize">{label}</Badge>;
+    }
+};
+
+const getPositionByRole = (role: UserRole) => {
+    switch (role) {
+        case 'super_admin':
+        case 'admin':
+            return 'Branch Manager';
+        case 'cashier':
+            return 'Sales Associate';
+        case 'inventory_manager':
+            return 'Warehouse Head';
+        case 'finance':
+            return 'Financial Analyst';
+        default:
+            return 'Staff';
     }
 };
 
@@ -142,26 +156,26 @@ export default function UsersPage() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          title="Total Staff"
+          title="TOTAL STAFF"
           value={users?.length.toString() || '0'}
           description={<span className="text-chart-2 font-medium">+2 this month</span>}
           icon={<Users className="h-4 w-4 text-muted-foreground" />}
           isLoading={isLoading}
         />
         <KpiCard
-          title="Active Now"
+          title="ACTIVE NOW"
           value="8"
           description={<span>Online</span>}
           icon={<UserCheck className="h-4 w-4 text-muted-foreground" />}
         />
         <KpiCard
-          title="Open Shifts"
+          title="OPEN SHIFTS"
           value="12"
           description={<span>Across all branches</span>}
           icon={<Clock className="h-4 w-4 text-muted-foreground" />}
         />
         <KpiCard
-          title="Pending Roles"
+          title="PENDING ROLES"
           value="2"
           description={<span className="text-destructive font-medium">Awaiting approval</span>}
           icon={<UserCog className="h-4 w-4 text-muted-foreground" />}
@@ -187,10 +201,10 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Name & Position</TableHead>
                   <TableHead>Email Address</TableHead>
                   <TableHead>Assigned Role</TableHead>
-                  <TableHead>Date Joined</TableHead>
+                  <TableHead>Last Login</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -198,16 +212,23 @@ export default function UsersPage() {
                 {isLoading ? (
                     [...Array(5)].map((_, i) => (
                         <TableRow key={i}>
-                            <TableCell colSpan={5}>
+                             <TableCell>
                                 <div className="flex items-center gap-3">
                                     <Skeleton className="h-9 w-9 rounded-full" />
-                                    <Skeleton className="h-5 w-32" />
+                                    <div className="space-y-1">
+                                        <Skeleton className="h-4 w-24" />
+                                        <Skeleton className="h-3 w-20" />
+                                    </div>
                                 </div>
                             </TableCell>
+                            <TableCell><Skeleton className="h-4 w-40" /></TableCell>
+                            <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
+                            <TableCell><Skeleton className="h-4 w-32" /></TableCell>
+                            <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto" /></TableCell>
                         </TableRow>
                     ))
                 ) : paginatedUsers?.map((user) => (
-                  <TableRow key={user.id} className="cursor-pointer">
+                  <TableRow key={user.id}>
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-9 w-9">
@@ -216,6 +237,7 @@ export default function UsersPage() {
                         </Avatar>
                         <div>
                             <p className="font-semibold">{user.firstName} {user.lastName}</p>
+                            <p className="text-xs text-muted-foreground">{getPositionByRole(user.role)}</p>
                         </div>
                       </div>
                     </TableCell>
@@ -225,7 +247,7 @@ export default function UsersPage() {
                     <TableCell>
                       {getRoleUi(user.role)}
                     </TableCell>
-                    <TableCell>{user.createdAt ? format(user.createdAt.toDate(), 'PPP') : 'N/A'}</TableCell>
+                    <TableCell>{user.createdAt ? format(user.createdAt.toDate(), 'PPp') : 'N/A'}</TableCell>
                     <TableCell className="text-right">
                          <Button variant="ghost" size="icon">
                             <Pencil className="h-4 w-4 text-muted-foreground"/>
@@ -240,8 +262,13 @@ export default function UsersPage() {
                 <div className="text-sm text-muted-foreground">
                     Showing <strong>{paginatedUsers?.length || 0}</strong> of <strong>{users?.length || 0}</strong> members
                 </div>
-                <div className="flex flex-wrap items-center justify-end gap-1">
+                <div className="flex items-center gap-1">
                     <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>Previous</Button>
+                    {Array.from({ length: totalPages > 2 ? 2 : totalPages }, (_, i) => i + 1).map(pageNum =>
+                        <Button key={pageNum} variant={page === pageNum ? 'default' : 'outline'} size="sm" className="w-9" onClick={() => setPage(pageNum)}>
+                            {pageNum}
+                        </Button>
+                    )}
                     <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>Next</Button>
                 </div>
             </CardFooter>
@@ -251,7 +278,7 @@ export default function UsersPage() {
             <Card>
                 <CardHeader>
                     <div className="flex justify-between items-center">
-                        <CardTitle className="text-base">Role Permissions Overview</CardTitle>
+                        <CardTitle className="text-base font-bold">Role Permissions Overview</CardTitle>
                         <Button variant="link" size="sm">View Detailed Matrix</Button>
                     </div>
                 </CardHeader>
@@ -260,20 +287,20 @@ export default function UsersPage() {
                         <div key={p.name} className="flex items-center justify-between rounded-lg border p-3">
                            <div className="flex items-center gap-3">
                                 {p.icon}
-                                <span className="font-medium">{p.name}</span>
+                                <span className="font-medium text-sm">{p.name}</span>
                            </div>
                            <div className="flex gap-1">
                             {p.roles.map(r => (
-                                <Badge key={r} variant="outline" className="text-xs">{r}</Badge>
+                                <Badge key={r} variant="outline" className="text-xs font-mono">{r}</Badge>
                             ))}
                            </div>
                         </div>
                     ))}
                 </CardContent>
             </Card>
-             <Card className="bg-muted/30">
+             <Card className="bg-muted/30 relative overflow-hidden">
                 <CardHeader>
-                    <CardTitle className="text-base">Audit Log Access</CardTitle>
+                    <CardTitle className="text-base font-bold">Audit Log Access</CardTitle>
                     <CardDescription>Track who changed what. View the detailed history of permission modifications and role assignments.</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -282,6 +309,7 @@ export default function UsersPage() {
                         View Audit Logs
                     </Button>
                 </CardContent>
+                 <History className="absolute -right-4 -bottom-6 h-32 w-32 text-border" />
             </Card>
         </div>
       </div>
