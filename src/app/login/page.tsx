@@ -11,10 +11,9 @@ import Image from "next/image";
 import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore } from '@/firebase';
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { doc, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { ALL_ROLES } from '@/lib/roles';
 import type { UserRole } from '@/lib/roles';
 import { useToast } from '@/hooks/use-toast';
@@ -52,9 +51,29 @@ export default function LoginPage() {
     const onLoginSubmit: SubmitHandler<LoginFields> = async (data) => {
         setIsLoading(true);
         try {
-            await signInWithEmailAndPassword(auth, data.email, data.password);
-            toast({ title: 'Login Successful', description: 'Welcome back!' });
-            router.push('/dashboard');
+            const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
+            const user = userCredential.user;
+
+            const userProfileRef = doc(firestore, "userProfiles", user.uid);
+            const userProfileSnap = await getDoc(userProfileRef);
+
+            if (userProfileSnap.exists()) {
+                const userProfile = userProfileSnap.data();
+                toast({ title: 'Login Successful', description: 'Welcome back!' });
+
+                if (userProfile.role === 'cashier') {
+                    router.push('/pos');
+                } else {
+                    router.push('/dashboard');
+                }
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Login Failed',
+                    description: 'User profile not found.',
+                });
+                await signOut(auth);
+            }
         } catch (error: any) {
             toast({
                 variant: 'destructive',
