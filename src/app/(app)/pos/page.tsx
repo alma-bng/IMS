@@ -353,6 +353,12 @@ export default function POSPage() {
 
             <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
                 <DialogContent className="p-0 bg-transparent border-none shadow-none w-auto">
+                    <DialogHeader className="sr-only">
+                        <DialogTitle>Receipt Preview</DialogTitle>
+                        <DialogDescription>
+                            A preview of the customer's receipt before printing.
+                        </DialogDescription>
+                    </DialogHeader>
                     <Receipt
                         order={{
                             items: cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
