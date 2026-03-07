@@ -5,21 +5,22 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ProductTable } from "@/components/app/product-table";
-import { LayoutGrid, HardDrive, Sofa, Shirt, AlertTriangle, XCircle, Search, Download, PlusCircle, UploadCloud } from 'lucide-react';
+import { Search, Download, PlusCircle, UploadCloud, ListFilter } from 'lucide-react';
 import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 import { collection, doc, serverTimestamp } from "firebase/firestore";
 import type { Product } from "@/lib/types";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { useToast } from "@/hooks/use-toast";
 import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import { Badge } from '@/components/ui/badge';
+
+const CATEGORIES = ["Electronics", "Furniture", "Apparel", "Food & Beverage", "Home", "Other"];
 
 export default function InventoryPage() {
   const firestore = useFirestore();
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<'low_stock' | 'out_of_stock' | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
 
   const productsRef = useMemoFirebase(() => {
@@ -137,81 +138,107 @@ export default function InventoryPage() {
   };
 
   const filteredProducts = useMemo(() => products?.filter(p => {
-    const categoryMatch = categoryFilter ? p.category === categoryFilter : true;
-    const statusMatch = statusFilter ?
-      (statusFilter === 'low_stock' ? (p.stock > 0 && p.stock < 10) : p.stock === 0) :
-      true;
+    const categoryMatch = categoryFilter.length === 0 || categoryFilter.includes(p.category);
+    
+    const statusMatch = statusFilter.length === 0 || 
+      (statusFilter.includes('active') && p.stock > 0) ||
+      (statusFilter.includes('out_of_stock') && p.stock === 0) ||
+      (statusFilter.includes('low_stock') && p.stock > 0 && p.stock < 10);
+
     const searchMatch = searchTerm ?
       p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
       p.category.toLowerCase().includes(searchTerm.toLowerCase()) : true;
+      
     return categoryMatch && statusMatch && searchMatch;
   }) || [], [products, categoryFilter, statusFilter, searchTerm]);
 
-  const handleClearFilters = () => {
-    setCategoryFilter(null);
-    setStatusFilter(null);
-  };
+  const toggleFilter = (filterType: 'category' | 'status', value: string) => {
+    const setter = filterType === 'category' ? setCategoryFilter : setStatusFilter;
+    const current = filterType === 'category' ? categoryFilter : statusFilter;
+    
+    setter(current.includes(value) ? current.filter(item => item !== value) : [...current, value]);
+  }
+
+  const activeFilters = [...categoryFilter, ...statusFilter];
 
   return (
     <>
-      <div className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 md:grid-cols-[240px_1fr] lg:grid-cols-[280px_1fr]">
-        <aside className="sticky top-[6.5rem] hidden h-fit md:block">
-          <h3 className="mb-4 text-lg font-semibold">Filters</h3>
-          <div className="space-y-6">
-            <div>
-              <h4 className="mb-2 text-sm font-semibold text-muted-foreground">CATEGORY</h4>
-              <nav className="flex flex-col space-y-1">
-                 <Button variant={!categoryFilter && !statusFilter ? "secondary" : "ghost"} className="justify-start gap-2" onClick={handleClearFilters}>
-                  <LayoutGrid className="h-4 w-4" /> All Products
-                </Button>
-                <Button variant={categoryFilter === 'Electronics' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(cat => cat === 'Electronics' ? null : 'Electronics')}>
-                  <HardDrive className="h-4 w-4" /> Electronics
-                </Button>
-                <Button variant={categoryFilter === 'Furniture' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(cat => cat === 'Furniture' ? null : 'Furniture')}>
-                  <Sofa className="h-4 w-4" /> Furniture
-                </Button>
-                <Button variant={categoryFilter === 'Apparel' ? "secondary" : "ghost"} className="justify-start gap-2" onClick={() => setCategoryFilter(cat => cat === 'Apparel' ? null : 'Apparel')}>
-                  <Shirt className="h-4 w-4" /> Apparel
-                </Button>
-              </nav>
+      <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="text-3xl font-bold tracking-tight">Products</h2>
+            <div className="flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                      <Download className="mr-2 h-4 w-4" /> Export
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem>Export as CSV</DropdownMenuItem>
+                    <DropdownMenuItem>Export as PDF</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button onClick={() => handleOpenDialog()}><PlusCircle className="mr-2 h-4 w-4"/> New Product</Button>
             </div>
-            <div>
-              <h4 className="mb-2 text-sm font-semibold text-muted-foreground">INVENTORY STATUS</h4>
-              <nav className="flex flex-col space-y-1">
-                <Button variant={statusFilter === 'low_stock' ? "secondary" : "ghost"} className="justify-start gap-2 text-amber-500 hover:text-amber-600" onClick={() => setStatusFilter(stat => stat === 'low_stock' ? null : 'low_stock')}>
-                  <AlertTriangle className="h-4 w-4" /> Low Stock
-                </Button>
-                <Button variant={statusFilter === 'out_of_stock' ? "secondary" : "ghost"} className="justify-start gap-2 text-destructive hover:text-destructive/80" onClick={() => setStatusFilter(stat => stat === 'out_of_stock' ? null : 'out_of_stock')}>
-                  <XCircle className="h-4 w-4" /> Out of Stock
-                </Button>
-              </nav>
-            </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+                type="search"
+                placeholder="Search by product name, SKU, or category..."
+                className="w-full rounded-lg bg-background pl-8"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+            />
           </div>
-        </aside>
-        <main className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-bold tracking-tight">Product Catalog</h2>
-                    <p className="text-muted-foreground">Manage your inventory levels, pricing, and product details.</p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline"><Download className="mr-2 h-4 w-4" /> Export CSV</Button>
-                    <Button onClick={() => handleOpenDialog()}><PlusCircle className="mr-2 h-4 w-4"/> Add New Product</Button>
-                </div>
-            </div>
-             <div className="relative">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                    type="search"
-                    placeholder="Search by product name, SKU, or category..."
-                    className="w-full rounded-lg bg-background pl-8"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                />
-            </div>
-            {isLoading ? <ProductTableSkeleton /> : <ProductTable data={filteredProducts} onEdit={handleOpenDialog} onDelete={handleDelete} />}
-        </main>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="gap-1">
+                <ListFilter className="h-3.5 w-3.5" />
+                <span>Filters</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem checked={statusFilter.includes('active')} onCheckedChange={() => toggleFilter('status', 'active')}>Active</DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem checked={statusFilter.includes('low_stock')} onCheckedChange={() => toggleFilter('status', 'low_stock')}>Low Stock</DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem checked={statusFilter.includes('out_of_stock')} onCheckedChange={() => toggleFilter('status', 'out_of_stock')}>Out of Stock</DropdownMenuCheckboxItem>
+              <DropdownMenuLabel className='pt-2'>Filter by Category</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {CATEGORIES.map(cat => (
+                 <DropdownMenuCheckboxItem key={cat} checked={categoryFilter.includes(cat)} onCheckedChange={() => toggleFilter('category', cat)}>{cat}</DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {activeFilters.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="text-sm text-muted-foreground">Status:</p>
+            {activeFilters.map(filter => (
+              <Badge key={filter} variant="secondary" className="capitalize">
+                {filter.replace('_', ' ')}
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-4 w-4 ml-1" 
+                  onClick={() => {
+                    setCategoryFilter(prev => prev.filter(f => f !== filter));
+                    setStatusFilter(prev => prev.filter(f => f !== filter));
+                  }}>
+                  <XCircle className="h-3 w-3" />
+                </Button>
+              </Badge>
+            ))}
+            <Button variant="link" size="sm" onClick={() => { setCategoryFilter([]); setStatusFilter([]); }}>Clear all</Button>
+          </div>
+        )}
+
+        <ProductTable data={filteredProducts} onEdit={handleOpenDialog} onDelete={handleDelete} isLoading={isLoading} />
       </div>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
@@ -285,47 +312,3 @@ export default function InventoryPage() {
     </>
   );
 }
-
-function ProductTableSkeleton() {
-    return (
-        <Card>
-            <CardContent className="p-0">
-                <Table>
-                    <TableHeader>
-                         <TableRow>
-                            <TableHead><Skeleton className="h-5 w-24" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-16" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-20" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-20" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-16" /></TableHead>
-                            <TableHead><Skeleton className="h-5 w-20" /></TableHead>
-                            <TableHead className="w-[100px]"><Skeleton className="h-5 w-16" /></TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {[...Array(5)].map((_, i) => (
-                            <TableRow key={i}>
-                                <TableCell><Skeleton className="h-10 w-32" /></TableCell>
-                                <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                                <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                                <TableCell><Skeleton className="h-5 w-12" /></TableCell>
-                                <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                                <TableCell><Skeleton className="h-6 w-24 rounded-full" /></TableCell>
-                                <TableCell><Skeleton className="h-8 w-8" /></TableCell>
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </CardContent>
-             <CardFooter className="justify-between pt-4">
-                <Skeleton className="h-5 w-48" />
-                <div className="flex items-center space-x-1">
-                    <Skeleton className="h-9 w-20" />
-                    <Skeleton className="h-9 w-20" />
-                </div>
-            </CardFooter>
-        </Card>
-    )
-}
-
-    

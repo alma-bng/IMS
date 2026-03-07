@@ -8,6 +8,7 @@ export type Product = {
   price: number;
   supplier: string;
   image: string;
+  variants?: { count: number; options: string; }[];
   createdAt?: any;
   updatedAt?: any;
 };
