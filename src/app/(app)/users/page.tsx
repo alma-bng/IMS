@@ -182,8 +182,7 @@ export default function UsersPage() {
         />
       </div>
 
-       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
                 <CardTitle>Staff Members</CardTitle>
@@ -264,17 +263,15 @@ export default function UsersPage() {
                 </div>
                 <div className="flex items-center gap-1">
                     <Button variant="outline" size="sm" onClick={() => setPage(p => p - 1)} disabled={page === 1}>Previous</Button>
-                    {Array.from({ length: totalPages > 2 ? 2 : totalPages }, (_, i) => i + 1).map(pageNum =>
-                        <Button key={pageNum} variant={page === pageNum ? 'default' : 'outline'} size="sm" className="w-9" onClick={() => setPage(pageNum)}>
-                            {pageNum}
-                        </Button>
-                    )}
+                    <span className="px-2 text-sm">
+                      Page {page} of {totalPages > 0 ? totalPages : 1}
+                    </span>
                     <Button variant="outline" size="sm" onClick={() => setPage(p => p + 1)} disabled={page >= totalPages}>Next</Button>
                 </div>
             </CardFooter>
         </Card>
         
-        <div className="lg:col-span-1 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
                 <CardHeader>
                     <div className="flex justify-between items-center">
@@ -312,7 +309,6 @@ export default function UsersPage() {
                  <History className="absolute -right-4 -bottom-6 h-32 w-32 text-border" />
             </Card>
         </div>
-      </div>
     </div>
   );
 }
