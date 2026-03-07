@@ -182,6 +182,154 @@
         "createdAt",
         "role"
       ]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Represents a supplier or vendor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the supplier."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the supplier company."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of goods the supplier provides."
+        },
+        "contactName": {
+          "type": "string",
+          "description": "Name of the primary contact person."
+        },
+        "contactEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Email of the primary contact."
+        },
+        "leadTimeDays": {
+          "type": "number",
+          "description": "Average lead time in days for an order."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Supplier performance rating from 1 to 5."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Active",
+            "On Hold",
+            "Review"
+          ],
+          "description": "Current status of the supplier."
+        },
+        "totalSpent": {
+          "type": "number",
+          "description": "Total amount spent with this supplier in KES."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "category",
+        "contactName",
+        "contactEmail",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PurchaseOrder": {
+      "title": "Purchase Order",
+      "description": "Represents a purchase order sent to a supplier.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the purchase order."
+        },
+        "poNumber": {
+          "type": "string",
+          "description": "Human-readable purchase order number (e.g., #PO-88219)."
+        },
+        "supplierId": {
+          "type": "string",
+          "description": "The ID of the supplier for this order."
+        },
+        "supplierName": {
+          "type": "string",
+          "description": "The name of the supplier."
+        },
+        "orderDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The date the purchase order was created."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total cost of the purchase order in KES."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Pending",
+            "Shipped",
+            "Received",
+            "Canceled"
+          ],
+          "description": "Current status of the purchase order."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": {
+                "type": "string"
+              },
+              "productName": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "number"
+              },
+              "cost": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "productId",
+              "quantity",
+              "cost"
+            ]
+          }
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who created the PO."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "poNumber",
+        "supplierId",
+        "supplierName",
+        "orderDate",
+        "totalAmount",
+        "status",
+        "userId",
+        "createdAt"
+      ]
     }
   },
   "auth": {
@@ -235,6 +383,38 @@
             {
               "name": "userId",
               "description": "The unique identifier of the user, matching 'request.auth.uid'."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/suppliers/{supplierId}",
+        "definition": {
+          "entityName": "Supplier",
+          "schema": {
+            "$ref": "#/backend/entities/Supplier"
+          },
+          "description": "Stores supplier and vendor information.",
+          "params": [
+            {
+              "name": "supplierId",
+              "description": "The unique identifier for the supplier."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/purchaseOrders/{purchaseOrderId}",
+        "definition": {
+          "entityName": "PurchaseOrder",
+          "schema": {
+            "$ref": "#/backend/entities/PurchaseOrder"
+          },
+          "description": "Stores purchase order records.",
+          "params": [
+            {
+              "name": "purchaseOrderId",
+              "description": "The unique identifier for the purchase order."
             }
           ]
         }

@@ -48,3 +48,36 @@ export type UserProfile = {
   createdAt: any; // Can be Timestamp
   updatedAt: any; // Can be Timestamp
 };
+
+export type Supplier = {
+  id: string;
+  name: string;
+  category: string;
+  contactName: string;
+  contactEmail: string;
+  leadTimeDays: number;
+  rating: number;
+  status: 'Active' | 'On Hold' | 'Review';
+  totalSpent: number;
+  createdAt: any;
+};
+
+export type PurchaseOrderItem = {
+  productId: string;
+  productName: string;
+  quantity: number;
+  cost: number;
+}
+
+export type PurchaseOrder = {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  supplierName: string;
+  orderDate: any;
+  totalAmount: number;
+  status: 'Pending' | 'Shipped' | 'Received' | 'Canceled';
+  items: PurchaseOrderItem[];
+  userId: string;
+  createdAt: any;
+};

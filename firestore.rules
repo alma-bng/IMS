@@ -70,5 +70,21 @@ service cloud.firestore {
       allow list, get: if hasAnyRole(['admin', 'super_admin', 'finance']);
       allow create: if hasAnyRole(['admin', 'super_admin', 'cashier']);
     }
+
+    // ----------------------------------------------------------------
+    // Collection Rules: suppliers
+    // ----------------------------------------------------------------
+    match /suppliers/{supplierId} {
+      allow read: if isSignedIn();
+      allow write: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
+    }
+
+    // ----------------------------------------------------------------
+    // Collection Rules: purchaseOrders
+    // ----------------------------------------------------------------
+    match /purchaseOrders/{purchaseOrderId} {
+      allow list, get: if hasAnyRole(['admin', 'super_admin', 'inventory_manager', 'finance']);
+      allow write: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
+    }
   }
 }

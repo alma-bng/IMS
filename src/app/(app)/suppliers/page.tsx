@@ -1,35 +1,62 @@
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+'use client';
+import React, { useState, useMemo } from 'react';
+import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
+import { collection, doc, serverTimestamp, orderBy, query } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import type { Supplier, PurchaseOrder } from '@/lib/types';
+import {
+  Avatar,
+  AvatarFallback
+} from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Star, Plus, MoreVertical, Search, ListFilter, FileDown, Briefcase, FileText, BarChart2 } from "lucide-react";
+import {
+  Star,
+  Plus,
+  MoreVertical,
+  Search,
+  ListFilter,
+  FileDown,
+  Briefcase,
+  FileText,
+  BarChart2,
+} from "lucide-react";
 import { KpiCard } from "@/components/app/kpi-card";
-
-// MOCK DATA
-const suppliersData = [
-  { id: 'sup-001', name: 'Global Logistics Inc.', rating: 4.8, category: 'Shipping & Freight', contact: 'Robert Chen', email: 'r.chen@globallogistics.com', leadTime: '5-7 Days', avatar: 'GL', status: 'Active', totalSpent: 125800.50 },
-  { id: 'sup-002', name: 'TechSource Pro', rating: 4.2, category: 'Electronics', contact: 'Sarah Jenkins', email: 's.jenkins@techsource.pro', leadTime: '12-14 Days', avatar: 'TS', status: 'Active', totalSpent: 75300.00 },
-  { id: 'sup-003', name: 'Nexus Wholesale', rating: 3.9, category: 'Raw Materials', contact: 'Michael Ross', email: 'm.ross@nexuswholesale.net', leadTime: '2-3 Days', avatar: 'NW', status: 'Review', totalSpent: 15250.75 },
-  { id: 'sup-004', name: 'AgriKenya Supplies', rating: 4.5, category: 'Agriculture', contact: 'Grace Mumbi', email: 'grace.m@agrikenya.co.ke', leadTime: '1-2 Days', avatar: 'AS', status: 'Active', totalSpent: 210400.00 },
-  { id: 'sup-005', name: 'Pwani Packaging', rating: 4.0, category: 'Packaging', contact: 'David Odhiambo', email: 'd.odhiambo@pwanipack.co.ke', leadTime: '4-6 Days', avatar: 'PP', status: 'On Hold', totalSpent: 45600.00 },
-  { id: 'sup-006', name: 'PrintFast Kenya', rating: 3.5, category: 'Printing', contact: 'John Doe', email: 'j.doe@printfast.co.ke', leadTime: '3-5 Days', avatar: 'PK', status: 'Active', totalSpent: 22000.00 },
-];
-
-const purchaseOrdersData = [
-    { id: '#PO-88219', supplier: 'Global Logistics Inc.', date: 'Oct 24, 2023', total: 12450.00, status: 'Shipped' },
-    { id: '#PO-88215', supplier: 'TechSource Pro', date: 'Oct 22, 2023', total: 4820.00, status: 'Received' },
-    { id: '#PO-88210', supplier: 'Nexus Wholesale', date: 'Oct 20, 2023', total: 2100.50, status: 'Pending' },
-    { id: '#PO-88209', supplier: 'AgriKenya Supplies', date: 'Oct 19, 2023', total: 35000.00, status: 'Received' },
-    { id: '#PO-88205', supplier: 'Pwani Packaging', date: 'Oct 18, 2023', total: 8500.00, status: 'Canceled' },
-];
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from '@/components/ui/skeleton';
 
 // Helper for supplier status badge
-const getSupplierStatusBadge = (status: string) => {
+const getSupplierStatusBadge = (status: Supplier['status']) => {
     switch (status) {
         case 'Active':
             return <Badge className="bg-green-100 text-green-700 border-green-200 hover:bg-green-100 font-medium">Active</Badge>;
@@ -43,7 +70,7 @@ const getSupplierStatusBadge = (status: string) => {
 }
 
 // Helper for PO status badge
-const getPOStatusBadge = (status: string) => {
+const getPOStatusBadge = (status: PurchaseOrder['status']) => {
     switch (status) {
         case 'Shipped':
             return <Badge className="bg-blue-100 text-blue-600 border-blue-200 hover:bg-blue-100">Shipped</Badge>;
@@ -58,261 +85,405 @@ const getPOStatusBadge = (status: string) => {
     }
 }
 
+const getAvatarFallback = (name: string) => name ? name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'S';
+
 export default function SuppliersPage() {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const suppliersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'suppliers'), orderBy('createdAt', 'desc')) : null, [firestore]);
+  const { data: suppliers, isLoading: suppliersLoading } = useCollection<Supplier>(suppliersRef);
+    
+  const purchaseOrdersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'purchaseOrders'), orderBy('createdAt', 'desc')) : null, [firestore]);
+  const { data: purchaseOrders, isLoading: poLoading } = useCollection<PurchaseOrder>(purchaseOrdersRef);
+
+  const handleOpenDialog = (supplier?: Supplier) => {
+    setEditingSupplier(supplier || null);
+    setIsDialogOpen(true);
+  };
+
+  const handleCloseDialog = () => {
+    setEditingSupplier(null);
+    setIsDialogOpen(false);
+  };
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!firestore) return;
+
+    const formData = new FormData(event.currentTarget);
+    const docRef = editingSupplier
+        ? doc(firestore, "suppliers", editingSupplier.id)
+        : doc(collection(firestore, "suppliers"));
+
+    const supplierData: Omit<Supplier, 'id' | 'createdAt' | 'rating' | 'totalSpent'> = {
+        name: formData.get('name') as string,
+        category: formData.get('category') as string,
+        contactName: formData.get('contactName') as string,
+        contactEmail: formData.get('contactEmail') as string,
+        leadTimeDays: Number(formData.get('leadTimeDays')),
+        status: formData.get('status') as Supplier['status'],
+    };
+    
+    handleCloseDialog();
+    
+    if (editingSupplier) {
+        updateDocumentNonBlocking(docRef, { ...supplierData });
+        toast({ title: "Supplier Updated", description: `${supplierData.name} has been successfully updated.` });
+    } else {
+        const newSupplierData = {
+            ...supplierData,
+            id: docRef.id,
+            rating: Math.round((Math.random() * 1.5 + 3.5) * 10) / 10,
+            totalSpent: 0,
+            createdAt: serverTimestamp(),
+        };
+        setDocumentNonBlocking(docRef, newSupplierData, {});
+        toast({ title: "Supplier Added", description: `${supplierData.name} has been successfully added.` });
+    }
+  };
+    
+  const handleDelete = (supplierId: string) => {
+    if (!firestore) return;
+    const docRef = doc(firestore, "suppliers", supplierId);
+    deleteDocumentNonBlocking(docRef);
+    toast({ title: "Supplier Removed", description: "The supplier has been removed." });
+  };
+  
+  const filteredSuppliers = useMemo(() => {
+    return suppliers?.filter(s =>
+        s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        s.category.toLowerCase().includes(searchTerm.toLowerCase())
+    ) || [];
+  }, [suppliers, searchTerm]);
+
+  const pendingOrdersCount = useMemo(() => {
+    return purchaseOrders?.filter(po => po.status === 'Pending').length || 0;
+  }, [purchaseOrders]);
+
+
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Supplier Management</h2>
-          <p className="text-muted-foreground">Review and manage your network of global supply chain partners.</p>
+    <>
+      <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Supplier Management</h2>
+            <p className="text-muted-foreground">Review and manage your network of global supply chain partners.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline">
+              <FileDown className="mr-2 h-4 w-4" />
+              Export
+            </Button>
+            <Button onClick={() => handleOpenDialog()}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add New Supplier
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline">
-            <FileDown className="mr-2 h-4 w-4" />
-            Export
-          </Button>
-          <Button>
-            <Plus className="mr-2 h-4 w-4" />
-            Add New Supplier
-          </Button>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <KpiCard
+              title="Total Suppliers"
+              value={suppliers?.length.toString() || '0'}
+              description="Across all categories"
+              icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
+              isLoading={suppliersLoading}
+          />
+          <KpiCard
+              title="Pending Orders"
+              value={pendingOrdersCount.toString()}
+              description="Awaiting delivery or confirmation"
+              icon={<FileText className="h-4 w-4 text-muted-foreground" />}
+              isLoading={poLoading}
+          />
         </div>
-      </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <KpiCard
-            title="Total Suppliers"
-            value="124"
-            description="Across all categories"
-            icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
-        />
-        <KpiCard
-            title="Pending Orders"
-            value="18"
-            description="Awaiting delivery or confirmation"
-            icon={<FileText className="h-4 w-4 text-muted-foreground" />}
-        />
-      </div>
-
-      <Tabs defaultValue="suppliers">
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
-            <TabsTrigger value="suppliers">
-                <Briefcase className="mr-2 h-4 w-4" />
-                Suppliers
-            </TabsTrigger>
-            <TabsTrigger value="purchase-orders">
-                <FileText className="mr-2 h-4 w-4" />
-                Purchase Orders
-            </TabsTrigger>
-            <TabsTrigger value="analytics">
-                <BarChart2 className="mr-2 h-4 w-4" />
-                Analytics
-            </TabsTrigger>
-            <TabsTrigger value="contracts">
-                <Briefcase className="mr-2 h-4 w-4" />
-                Contracts
-            </TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value="suppliers" className="pt-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center gap-4 border-b p-4">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search by name or category..." className="pl-8" />
-              </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="gap-1">
-                    <ListFilter className="h-3.5 w-3.5" />
-                    <span>Filter</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuCheckboxItem checked>Active</DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem>In Review</DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem>On Hold</DropdownMenuCheckboxItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Supplier</TableHead>
-                    <TableHead>Rating</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Avg. Lead Time</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Total Spend (KES)</TableHead>
-                    <TableHead className="w-[50px]">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {suppliersData.map((supplier) => (
-                    <TableRow key={supplier.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-3">
-                          <Avatar>
-                            <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">{supplier.avatar}</AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <p className="font-semibold">{supplier.name}</p>
-                            <p className="text-xs text-muted-foreground">{supplier.category}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
-                          <span className="font-medium">{supplier.rating}</span>
-                        </div>
-                      </TableCell>
-                       <TableCell>
-                        <div>
-                            <p className="font-medium">{supplier.contact}</p>
-                            <p className="text-xs text-muted-foreground">{supplier.email}</p>
-                        </div>
-                       </TableCell>
-                       <TableCell>{supplier.leadTime}</TableCell>
-                       <TableCell>{getSupplierStatusBadge(supplier.status)}</TableCell>
-                       <TableCell className="text-right font-mono">{supplier.totalSpent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
-                       <TableCell>
-                         <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreVertical className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem>View Details</DropdownMenuItem>
-                                <DropdownMenuItem>Create Purchase Order</DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem>Edit Supplier</DropdownMenuItem>
-                                <DropdownMenuItem className="text-destructive">Deactivate</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                       </TableCell>
+        <Tabs defaultValue="suppliers">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4">
+              <TabsTrigger value="suppliers">
+                  <Briefcase className="mr-2 h-4 w-4" />
+                  Suppliers
+              </TabsTrigger>
+              <TabsTrigger value="purchase-orders">
+                  <FileText className="mr-2 h-4 w-4" />
+                  Purchase Orders
+              </TabsTrigger>
+              <TabsTrigger value="analytics">
+                  <BarChart2 className="mr-2 h-4 w-4" />
+                  Analytics
+              </TabsTrigger>
+              <TabsTrigger value="contracts">
+                  <Briefcase className="mr-2 h-4 w-4" />
+                  Contracts
+              </TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="suppliers" className="pt-4">
+            <Card>
+              <CardHeader className="flex flex-row items-center gap-4 border-b p-4">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Search by name or category..." 
+                    className="pl-8"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="gap-1">
+                      <ListFilter className="h-3.5 w-3.5" />
+                      <span>Filter</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Filter by Status</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuCheckboxItem>Active</DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem>In Review</DropdownMenuCheckboxItem>
+                    <DropdownMenuCheckboxItem>On Hold</DropdownMenuCheckboxItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </CardHeader>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Supplier</TableHead>
+                      <TableHead>Rating</TableHead>
+                      <TableHead>Contact</TableHead>
+                      <TableHead>Avg. Lead Time</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Total Spend (KES)</TableHead>
+                      <TableHead className="w-[50px] text-right">Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-            <CardFooter className="justify-between pt-6">
-              <div className="text-sm text-muted-foreground">
-                  Showing <strong>1-6</strong> of <strong>124</strong> suppliers
+                  </TableHeader>
+                  <TableBody>
+                    {suppliersLoading ? (
+                      [...Array(5)].map((_, i) => (
+                        <TableRow key={i}>
+                          <TableCell colSpan={7}><Skeleton className="h-10 w-full" /></TableCell>
+                        </TableRow>
+                      ))
+                    ) : filteredSuppliers.map((supplier) => (
+                      <TableRow key={supplier.id}>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-3">
+                            <Avatar>
+                              <AvatarFallback className="bg-secondary text-secondary-foreground font-bold">{getAvatarFallback(supplier.name)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="font-semibold">{supplier.name}</p>
+                              <p className="text-xs text-muted-foreground">{supplier.category}</p>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
+                            <span className="font-medium">{supplier.rating.toFixed(1)}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div>
+                              <p className="font-medium">{supplier.contactName}</p>
+                              <p className="text-xs text-muted-foreground">{supplier.contactEmail}</p>
+                          </div>
+                        </TableCell>
+                        <TableCell>{supplier.leadTimeDays} Days</TableCell>
+                        <TableCell>{getSupplierStatusBadge(supplier.status)}</TableCell>
+                        <TableCell className="text-right font-mono">{supplier.totalSpent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon">
+                                  <MoreVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => handleOpenDialog(supplier)}>Edit Supplier</DropdownMenuItem>
+                                  <DropdownMenuItem>Create Purchase Order</DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => handleDelete(supplier.id)} className="text-destructive">Delete Supplier</DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+              <CardFooter className="justify-between pt-6">
+                <div className="text-sm text-muted-foreground">
+                    Showing <strong>{filteredSuppliers.length}</strong> of <strong>{suppliers?.length || 0}</strong> suppliers
+                </div>
+              </CardFooter>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="purchase-orders" className="pt-4">
+              <Card>
+                  <CardHeader>
+                      <CardTitle>Recent Purchase Orders</CardTitle>
+                      <CardDescription>A log of all purchase orders placed with your suppliers.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                      <Table>
+                          <TableHeader>
+                              <TableRow>
+                                  <TableHead>Order ID</TableHead>
+                                  <TableHead>Supplier</TableHead>
+                                  <TableHead>Order Date</TableHead>
+                                  <TableHead className="text-right">Total Cost (KES)</TableHead>
+                                  <TableHead>Status</TableHead>
+                                  <TableHead className="text-center">Actions</TableHead>
+                              </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                              {poLoading ? (
+                                  [...Array(5)].map((_, i) => (
+                                    <TableRow key={i}>
+                                      <TableCell colSpan={6}><Skeleton className="h-10 w-full" /></TableCell>
+                                    </TableRow>
+                                  ))
+                              ) : (purchaseOrders || []).map(order => (
+                                  <TableRow key={order.id}>
+                                      <TableCell className="font-medium">{order.poNumber}</TableCell>
+                                      <TableCell>{order.supplierName}</TableCell>
+                                      <TableCell>{new Date(order.orderDate?.toDate()).toLocaleDateString()}</TableCell>
+                                      <TableCell className="text-right font-medium">{order.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
+                                      <TableCell>{getPOStatusBadge(order.status)}</TableCell>
+                                      <TableCell className="text-center">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                              <Button variant="ghost" size="icon">
+                                                <MoreVertical className="h-4 w-4" />
+                                              </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem>View Order</DropdownMenuItem>
+                                                <DropdownMenuItem>Mark as Received</DropdownMenuItem>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem className="text-destructive">Cancel Order</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                          </DropdownMenu>
+                                      </TableCell>
+                                  </TableRow>
+                              ))}
+                          </TableBody>
+                      </Table>
+                  </CardContent>
+                  <CardFooter className="justify-between pt-6">
+                      <div className="text-sm text-muted-foreground">
+                          Showing <strong>{(purchaseOrders || []).length}</strong> of <strong>{(purchaseOrders || []).length}</strong> purchase orders
+                      </div>
+                  </CardFooter>
+              </Card>
+          </TabsContent>
+
+          <TabsContent value="analytics" className="pt-4">
+              <Card>
+                  <CardHeader>
+                      <CardTitle>Supplier Analytics</CardTitle>
+                      <CardDescription>
+                      Detailed performance metrics and analytics for your supply chain partners.
+                      </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                      <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-center">
+                          <div>
+                          <BarChart2 className="mx-auto h-12 w-12 text-muted-foreground" />
+                          <h3 className="mt-4 text-lg font-semibold">Analytics Coming Soon</h3>
+                          <p className="mt-2 text-sm text-muted-foreground">
+                              In-depth supplier performance dashboards will be available here.
+                          </p>
+                          </div>
+                      </div>
+                  </CardContent>
+              </Card>
+          </TabsContent>
+
+          <TabsContent value="contracts" className="pt-4">
+              <Card>
+                  <CardHeader>
+                      <CardTitle>Supplier Contracts</CardTitle>
+                      <CardDescription>
+                      Manage contracts, agreements, and terms with your suppliers.
+                      </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                      <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-center">
+                          <div>
+                          <Briefcase className="mx-auto h-12 w-12 text-muted-foreground" />
+                          <h3 className="mt-4 text-lg font-semibold">Contract Management Coming Soon</h3>
+                          <p className="mt-2 text-sm text-muted-foreground">
+                              A centralized place to store and track your supplier contracts.
+                          </p>
+                          </div>
+                      </div>
+                  </CardContent>
+              </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleSubmit}>
+            <DialogHeader>
+              <DialogTitle>{editingSupplier ? "Edit Supplier" : "Add New Supplier"}</DialogTitle>
+              <DialogDescription>
+                Fill in the details for the supplier. Click save when you're done.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-6">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="name" className="text-right">Name</Label>
+                <Input id="name" name="name" defaultValue={editingSupplier?.name} className="col-span-3" required />
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-1">
-                  <Button variant="outline" size="sm">Previous</Button>
-                  <Button variant="outline" size="sm">Next</Button>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="category" className="text-right">Category</Label>
+                <Input id="category" name="category" defaultValue={editingSupplier?.category} className="col-span-3" required />
               </div>
-            </CardFooter>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="purchase-orders" className="pt-4">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Recent Purchase Orders</CardTitle>
-                    <CardDescription>A log of all purchase orders placed with your suppliers.</CardDescription>
-                </CardHeader>
-                <CardContent className="p-0">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Order ID</TableHead>
-                                <TableHead>Supplier</TableHead>
-                                <TableHead>Order Date</TableHead>
-                                <TableHead className="text-right">Total Cost (KES)</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="text-center">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {purchaseOrdersData.map(order => (
-                                <TableRow key={order.id}>
-                                    <TableCell className="font-medium">{order.id}</TableCell>
-                                    <TableCell>{order.supplier}</TableCell>
-                                    <TableCell>{order.date}</TableCell>
-                                    <TableCell className="text-right font-medium">{order.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
-                                    <TableCell>{getPOStatusBadge(order.status)}</TableCell>
-                                    <TableCell className="text-center">
-                                      <DropdownMenu>
-                                          <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" size="icon">
-                                              <MoreVertical className="h-4 w-4" />
-                                            </Button>
-                                          </DropdownMenuTrigger>
-                                          <DropdownMenuContent align="end">
-                                              <DropdownMenuItem>View Order</DropdownMenuItem>
-                                              <DropdownMenuItem>Mark as Received</DropdownMenuItem>
-                                              <DropdownMenuSeparator />
-                                              <DropdownMenuItem className="text-destructive">Cancel Order</DropdownMenuItem>
-                                          </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-                 <CardFooter className="justify-between pt-6">
-                    <div className="text-sm text-muted-foreground">
-                        Showing <strong>1-5</strong> of <strong>88</strong> purchase orders
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1">
-                        <Button variant="outline" size="sm">Previous</Button>
-                        <Button variant="outline" size="sm">Next</Button>
-                    </div>
-                </CardFooter>
-            </Card>
-        </TabsContent>
-
-        <TabsContent value="analytics" className="pt-4">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Supplier Analytics</CardTitle>
-                    <CardDescription>
-                    Detailed performance metrics and analytics for your supply chain partners.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-center">
-                        <div>
-                        <BarChart2 className="mx-auto h-12 w-12 text-muted-foreground" />
-                        <h3 className="mt-4 text-lg font-semibold">Analytics Coming Soon</h3>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            In-depth supplier performance dashboards will be available here.
-                        </p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        </TabsContent>
-
-        <TabsContent value="contracts" className="pt-4">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Supplier Contracts</CardTitle>
-                    <CardDescription>
-                    Manage contracts, agreements, and terms with your suppliers.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-center">
-                        <div>
-                        <Briefcase className="mx-auto h-12 w-12 text-muted-foreground" />
-                        <h3 className="mt-4 text-lg font-semibold">Contract Management Coming Soon</h3>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            A centralized place to store and track your supplier contracts.
-                        </p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-        </TabsContent>
-      </Tabs>
-    </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="contactName" className="text-right">Contact</Label>
+                <Input id="contactName" name="contactName" defaultValue={editingSupplier?.contactName} className="col-span-3" required />
+              </div>
+               <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="contactEmail" className="text-right">Email</Label>
+                <Input id="contactEmail" name="contactEmail" type="email" defaultValue={editingSupplier?.contactEmail} className="col-span-3" required />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="leadTimeDays" className="text-right">Lead Time</Label>
+                <Input id="leadTimeDays" name="leadTimeDays" type="number" defaultValue={editingSupplier?.leadTimeDays} className="col-span-3" placeholder="e.g., 7 (in days)" required />
+              </div>
+               <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="status" className="text-right">Status</Label>
+                 <Select name="status" defaultValue={editingSupplier?.status || 'Active'}>
+                    <SelectTrigger className="col-span-3">
+                      <SelectValue placeholder="Select status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="On Hold">On Hold</SelectItem>
+                      <SelectItem value="Review">In Review</SelectItem>
+                    </SelectContent>
+                  </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={handleCloseDialog}>Cancel</Button>
+              <Button type="submit">Save Supplier</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
