@@ -1,14 +1,73 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { Bot, MessageSquare, X, Send, Wallet, TrendingUp, AlertTriangle } from "lucide-react";
+import { Bot, MessageSquare, X, Send, Wallet, TrendingUp, AlertTriangle, Loader2 } from "lucide-react";
+import { getAssistantResponse } from "@/app/actions/assistant";
+import { cn } from "@/lib/utils";
+
+type Message = {
+    type: 'user' | 'assistant';
+    content: React.ReactNode;
+};
 
 export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    { type: 'assistant', content: 'How can I help you today?' }
+  ]);
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+        scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    }
+  }, [messages, isLoading]);
+
+  const handleSendMessage = async () => {
+    if (!inputValue.trim() || isLoading) return;
+
+    const userMessageContent = inputValue;
+    const userMessage: Message = { type: 'user', content: userMessageContent };
+    setMessages(prev => [...prev, userMessage]);
+    setInputValue('');
+    setIsLoading(true);
+    
+    const result = await getAssistantResponse(userMessageContent);
+
+    let assistantMessageContent: React.ReactNode;
+    if (result.error) {
+        assistantMessageContent = (
+            <div className="text-destructive">
+                <p>Sorry, something went wrong: {result.error}</p>
+            </div>
+        );
+    } else {
+        assistantMessageContent = result.response;
+    }
+    
+    const assistantResponse: Message = {
+        type: 'assistant',
+        content: assistantMessageContent,
+    };
+
+    setMessages(prev => [...prev, assistantResponse]);
+    setIsLoading(false);
+  };
+
+  const handleQuickQuery = (query: string) => {
+    if (isOpen) {
+      setInputValue(query);
+    } else {
+      setIsOpen(true);
+      setInputValue(query);
+    }
+  }
 
   return (
     <>
@@ -46,38 +105,72 @@ export function ChatWidget() {
                 <X className="h-5 w-5" />
               </Button>
             </CardHeader>
-            <CardContent className="p-4 space-y-6 flex-1 overflow-y-auto bg-background">
-              <div className="flex items-end gap-2">
-                <div className="max-w-xs space-y-1">
-                  <div className="rounded-lg bg-muted p-3 text-sm">
-                    <p>How can I help you today?</p>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Just now</p>
+            <CardContent ref={scrollAreaRef} className="p-4 space-y-6 flex-1 overflow-y-auto bg-background">
+                {messages.map((message, index) => (
+                     <div key={index} className={cn("flex items-end gap-2", message.type === 'user' ? 'justify-end' : '')}>
+                        {message.type === 'assistant' && (
+                            <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                                <Bot className="h-5 w-5 text-primary" />
+                            </div>
+                        )}
+                        <div className={cn(
+                            "max-w-[85%] space-y-1", 
+                            message.type === 'user' ? 'text-right' : ''
+                        )}>
+                            <div className={cn(
+                                "rounded-lg p-3 text-sm whitespace-pre-wrap",
+                                message.type === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
+                            )}>
+                                {message.content}
+                            </div>
+                        </div>
+                    </div>
+                ))}
+                 {isLoading && (
+                    <div className="flex items-end gap-2">
+                        <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+                            <Bot className="h-5 w-5 text-primary" />
+                        </div>
+                        <div className="max-w-xs space-y-1">
+                            <div className="rounded-lg bg-muted p-3 text-sm flex items-center gap-2 text-muted-foreground">
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                                <span>Assistant is thinking...</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                 <div className="pt-4">
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">QUICK INSIGHTS</p>
+                    <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What's my total inventory value?")}>
+                        <Wallet className="mr-2 h-3 w-3" /> Check KES Stock Value
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What were the M-Pesa sales today?")}>
+                        <TrendingUp className="mr-2 h-3 w-3" /> M-Pesa Sales Today
+                    </Button>
+                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("Which items are low on stock?")}>
+                        <AlertTriangle className="mr-2 h-3 w-3" /> Low Stock Items
+                    </Button>
+                    </div>
                 </div>
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-muted-foreground mb-2">QUICK INSIGHTS</p>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" className="h-auto py-1 px-3">
-                    <Wallet className="mr-2 h-3 w-3" /> Check KES Stock Value
-                  </Button>
-                  <Button variant="outline" size="sm" className="h-auto py-1 px-3">
-                    <TrendingUp className="mr-2 h-3 w-3" /> M-Pesa Sales Today
-                  </Button>
-                  <Button variant="outline" size="sm" className="h-auto py-1 px-3">
-                    <AlertTriangle className="mr-2 h-3 w-3" /> Low Stock Items
-                  </Button>
-                </div>
-              </div>
             </CardContent>
             <div className="border-t p-4 bg-background rounded-b-xl">
               <div className="relative">
                 <Textarea
-                  placeholder="Ask a question in natural language..."
+                  placeholder="Ask a question..."
                   className="pr-12 min-h-[48px] resize-none"
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage();
+                    }
+                  }}
+                  disabled={isLoading}
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center">
-                  <Button size="icon" className="w-8 h-8">
+                  <Button size="icon" className="w-8 h-8" onClick={handleSendMessage} disabled={!inputValue.trim() || isLoading}>
                       <Send className="w-4 h-4" />
                   </Button>
                 </div>

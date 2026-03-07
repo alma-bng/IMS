@@ -48,7 +48,6 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/reordering", icon: BrainCircuit, label: "Smart Reordering", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.INVENTORY_MANAGER] },
   { href: "/suppliers", icon: Truck, label: "Suppliers", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.INVENTORY_MANAGER, ROLES.FINANCE] },
   { href: "/analytics", icon: AreaChart, label: "Analytics", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.FINANCE] },
-  { href: "/assistant", icon: Sparkles, label: "Assistant", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN] },
   { href: "/users", icon: Users, label: "Staff Management", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN] },
   { href: "/settings", icon: Settings, label: "Settings", roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.INVENTORY_MANAGER, ROLES.CASHIER, ROLES.FINANCE] },
   { href: "/plan", icon: FileText, label: "Project Plan", roles: [ROLES.SUPER_ADMIN] },
