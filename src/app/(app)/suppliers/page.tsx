@@ -7,7 +7,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Star, Plus, MoreVertical, Search, ListFilter, FileDown } from "lucide-react";
+import { Star, Plus, MoreVertical, Search, ListFilter, FileDown, Briefcase, FileText } from "lucide-react";
+import { KpiCard } from "@/components/app/kpi-card";
 
 // MOCK DATA
 const suppliersData = [
@@ -75,6 +76,21 @@ export default function SuppliersPage() {
             Add New Supplier
           </Button>
         </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <KpiCard
+            title="Total Suppliers"
+            value="124"
+            description="Across all categories"
+            icon={<Briefcase className="h-4 w-4 text-muted-foreground" />}
+        />
+        <KpiCard
+            title="Pending Orders"
+            value="18"
+            description="Awaiting delivery or confirmation"
+            icon={<FileText className="h-4 w-4 text-muted-foreground" />}
+        />
       </div>
 
       <Tabs defaultValue="suppliers">
