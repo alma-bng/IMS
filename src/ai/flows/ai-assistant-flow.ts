@@ -8,14 +8,16 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 const AiAssistantInputSchema = z.object({
   query: z.string().describe("The user's query to the assistant."),
 });
 export type AiAssistantInput = z.infer<typeof AiAssistantInputSchema>;
 
-const AiAssistantOutputSchema = z.string().describe("The assistant's conversational response.");
+const AiAssistantOutputSchema = z.object({
+    response: z.string().describe("The assistant's conversational response in markdown format.")
+});
 export type AiAssistantOutput = z.infer<typeof AiAssistantOutputSchema>;
 
 export async function aiAssistant(input: AiAssistantInput): Promise<AiAssistantOutput> {
@@ -33,6 +35,8 @@ When asked a question, provide a concise and accurate response based on the cont
 If you are asked to perform an action (e.g., "summarize sales"), but you lack the necessary data or tools, you should state what you need. For example: "I can summarize the sales for you. To do that, I would need access to the sales data for the specified period."
 
 Keep your answers brief and to the point. You can use markdown for formatting lists, bolding, etc.
+
+Respond in JSON format according to the output schema.
 
 User query: {{{query}}}`,
 });
