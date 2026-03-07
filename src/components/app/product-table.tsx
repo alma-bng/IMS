@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -110,12 +111,14 @@ export function ProductTable({ data }: ProductTableProps) {
     setIsUploading(true);
 
     const formData = new FormData(event.currentTarget);
-    let imageUrl = editingProduct?.image || '';
+    let imageUrl = editingProduct?.image || '/assets/placeholder.svg';
+    
+    const newDocRef = editingProduct ? null : doc(collection(firestore, "products"));
+    const docId = editingProduct ? editingProduct.id : newDocRef!.id;
 
     // Step 1: Handle image upload if a new file is selected
     if (imageFile) {
         const storage = getStorage();
-        const docId = editingProduct ? editingProduct.id : doc(collection(firestore, "products")).id;
         const imagePath = `products/${docId}/${imageFile.name}`;
         const imageRef = storageRef(storage, imagePath);
 
@@ -127,8 +130,6 @@ export function ProductTable({ data }: ProductTableProps) {
             setIsUploading(false);
             return;
         }
-    } else if (!editingProduct) { // No file for a new product, use a placeholder
-        imageUrl = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)].imageUrl;
     }
 
     const productData = {
@@ -149,10 +150,9 @@ export function ProductTable({ data }: ProductTableProps) {
       });
       toast({ title: "Product Updated", description: `${productData.name} has been successfully updated.` });
     } else {
-      const newDocRef = doc(collection(firestore, "products"));
-      setDocumentNonBlocking(newDocRef, {
+      setDocumentNonBlocking(newDocRef!, {
         ...productData,
-        id: newDocRef.id,
+        id: newDocRef!.id,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -288,71 +288,78 @@ export function ProductTable({ data }: ProductTableProps) {
             </CardFooter>
         </Card>
 
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <form onSubmit={handleSubmit}>
-            <DialogContent className="sm:max-w-[425px]">
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogContent className="sm:max-w-lg">
+            <form onSubmit={handleSubmit}>
                 <DialogHeader>
-                <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
-                <DialogDescription>
-                    {editingProduct ? "Make changes to your product here." : "Add a new product to your inventory."} Click save when you're done.
-                </DialogDescription>
+                    <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
+                    <DialogDescription>
+                        {editingProduct ? "Make changes to your product here." : "Add a new product to your inventory."} Click save when you're done.
+                    </DialogDescription>
                 </DialogHeader>
-                <div className="grid gap-4 py-4">
-                    <div className="space-y-2">
-                        <Label>Product Image</Label>
-                        <div 
-                            className="w-full aspect-square rounded-md border border-dashed flex items-center justify-center cursor-pointer relative group bg-muted"
-                            onClick={() => fileInputRef.current?.click()}
-                        >
-                            {imagePreview ? (
-                                <Image src={imagePreview} alt="Product preview" layout="fill" className="object-contain rounded-md" />
-                            ) : (
-                                <div className="text-center text-muted-foreground">
-                                    <UploadCloud className="mx-auto h-8 w-8" />
-                                    <p className="text-sm">Click to upload</p>
+                <div className="max-h-[70vh] overflow-y-auto p-1 pr-4">
+                    <div className="grid gap-6 py-4">
+                        <div className="space-y-2">
+                            <Label>Product Image</Label>
+                            <div 
+                                className="w-full aspect-video rounded-md border border-dashed flex items-center justify-center cursor-pointer relative group bg-muted"
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                {imagePreview ? (
+                                    <Image src={imagePreview} alt="Product preview" layout="fill" className="object-contain rounded-md p-2" />
+                                ) : (
+                                    <div className="text-center text-muted-foreground">
+                                        <UploadCloud className="mx-auto h-8 w-8" />
+                                        <p className="text-sm">Click to upload</p>
+                                    </div>
+                                )}
+                                <div className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-md">
+                                    <UploadCloud className="h-8 w-8" />
                                 </div>
-                            )}
-                            <div className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity rounded-md">
-                                <UploadCloud className="h-8 w-8" />
+                            </div>
+                            <Input ref={fileInputRef} id="image-upload" name="image-upload" type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
+                        </div>
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="name">Name</Label>
+                                <Input id="name" name="name" defaultValue={editingProduct?.name} required />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="sku">SKU</Label>
+                                <Input id="sku" name="sku" defaultValue={editingProduct?.sku} required />
                             </div>
                         </div>
-                        <Input ref={fileInputRef} id="image" name="image" type="file" accept="image/*" className="hidden" onChange={handleImageChange} />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="name" className="text-right">Name</Label>
-                        <Input id="name" name="name" defaultValue={editingProduct?.name} className="col-span-3" required />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="sku" className="text-right">SKU</Label>
-                        <Input id="sku" name="sku" defaultValue={editingProduct?.sku} className="col-span-3" required />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="category" className="text-right">Category</Label>
-                        <Input id="category" name="category" defaultValue={editingProduct?.category} className="col-span-3" required />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="stock" className="text-right">Stock</Label>
-                        <Input id="stock" name="stock" type="number" defaultValue={editingProduct?.stock} className="col-span-3" required />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="price" className="text-right">Price</Label>
-                        <Input id="price" name="price" type="number" step="0.01" defaultValue={editingProduct?.price} className="col-span-3" required />
-                    </div>
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="supplier" className="text-right">Supplier</Label>
-                        <Input id="supplier" name="supplier" defaultValue={editingProduct?.supplier} className="col-span-3" />
+                         <div className="space-y-2">
+                            <Label htmlFor="category">Category</Label>
+                            <Input id="category" name="category" defaultValue={editingProduct?.category} required />
+                        </div>
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="stock">Stock</Label>
+                                <Input id="stock" name="stock" type="number" defaultValue={editingProduct?.stock} required />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="price">Price (KES)</Label>
+                                <Input id="price" name="price" type="number" step="0.01" defaultValue={editingProduct?.price} required />
+                            </div>
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="supplier">Supplier</Label>
+                            <Input id="supplier" name="supplier" defaultValue={editingProduct?.supplier} />
+                        </div>
                     </div>
                 </div>
-                <DialogFooter>
+                <DialogFooter className="pt-4 border-t">
                     <Button type="button" variant="outline" onClick={handleCloseDialog} disabled={isUploading}>Cancel</Button>
                     <Button type="submit" disabled={isUploading}>
                         {isUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         Save changes
                     </Button>
                 </DialogFooter>
+            </form>
             </DialogContent>
-          </form>
-      </Dialog>
+        </Dialog>
     </div>
   );
 }
+
