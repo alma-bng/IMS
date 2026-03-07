@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { getStorage, ref as storageRef, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuCheckboxItem, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Badge } from '@/components/ui/badge';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const CATEGORIES = ["Electronics", "Furniture", "Apparel", "Food & Beverage", "Home", "Other"];
 
@@ -44,7 +45,8 @@ export default function InventoryPage() {
       setImagePreview(product.image);
     } else {
       setEditingProduct(null);
-      setImagePreview('/assets/placeholder.svg');
+      const randomImage = PlaceHolderImages[Math.floor(Math.random() * PlaceHolderImages.length)];
+      setImagePreview(randomImage.imageUrl);
     }
     setIsDialogOpen(true);
   };
@@ -116,28 +118,16 @@ export default function InventoryPage() {
           updateToast({ id: toastId, title: "Uploading image...", description: `Progress: ${Math.round(progress)}%` });
         },
         (error) => {
-          updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: error.message });
+           updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: error.message });
         },
         () => {
           getDownloadURL(uploadTask.snapshot.ref).then(saveProductData).catch((error) => {
-            let errorMessage = "An unexpected error occurred while getting the image URL.";
-            switch (error.code) {
-              case 'storage/object-not-found':
-                errorMessage = "File not found. The upload may have failed or been interrupted.";
-                break;
-              case 'storage/unauthorized':
-                errorMessage = "You do not have permission to view this file. Please check storage rules.";
-                break;
-              case 'storage/unauthenticated':
-                errorMessage = "Authentication required. Please sign in again.";
-                break;
-            }
-            updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: errorMessage });
+            updateToast({ id: toastId, variant: 'destructive', title: "Upload Failed", description: 'Could not get image URL: ' + error.message });
           });
         }
       );
     } else {
-        const imageUrl = editingProduct?.image || '/assets/placeholder.svg';
+        const imageUrl = imagePreview || '/assets/placeholder.svg';
         saveProductData(imageUrl);
     }
   };
