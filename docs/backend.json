@@ -172,6 +172,20 @@
             "cashier",
             "finance"
           ]
+        },
+        "notifications": {
+          "type": "object",
+          "description": "User's notification preferences.",
+          "properties": {
+            "stockAlerts": {
+              "type": "boolean",
+              "description": "Receive email notifications for critical stock alerts."
+            },
+            "weeklyReports": {
+              "type": "boolean",
+              "description": "Receive weekly performance reports via email."
+            }
+          }
         }
       },
       "required": [

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useForm, SubmitHandler } from 'react-hook-form';
+import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAuth, useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
@@ -30,8 +30,16 @@ const storeSchema = z.object({
     storeAddress: z.string().min(1, 'Store address is required'),
 });
 
+const notificationSchema = z.object({
+  notifications: z.object({
+    stockAlerts: z.boolean().default(false),
+    weeklyReports: z.boolean().default(false),
+  }),
+});
+
 type ProfileFormValues = z.infer<typeof profileSchema>;
 type StoreFormValues = z.infer<typeof storeSchema>;
+type NotificationFormValues = z.infer<typeof notificationSchema>;
 
 export default function SettingsPage() {
   const { profile, isProfileLoading, user, role } = useAuth();
@@ -39,13 +47,27 @@ export default function SettingsPage() {
   const { toast } = useToast();
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingStore, setIsSavingStore] = useState(false);
+  const [isSavingNotifications, setIsSavingNotifications] = useState(false);
 
   // Profile Form
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
+    defaultValues: { firstName: '', lastName: '' }
+  });
+
+  // Store Settings Form
+  const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
+  const { data: storeSettings, isLoading: isStoreSettingsLoading } = useDoc<StoreSettings>(storeSettingsRef);
+  const storeForm = useForm<StoreFormValues>({
+    resolver: zodResolver(storeSchema),
+    defaultValues: { storeName: '', storeAddress: '' }
+  });
+
+  // Notification Form
+  const notificationForm = useForm<NotificationFormValues>({
+    resolver: zodResolver(notificationSchema),
     defaultValues: {
-        firstName: '',
-        lastName: '',
+      notifications: { stockAlerts: false, weeklyReports: false }
     }
   });
 
@@ -55,8 +77,20 @@ export default function SettingsPage() {
         firstName: profile.firstName || '',
         lastName: profile.lastName || '',
       });
+      notificationForm.reset({
+        notifications: {
+          stockAlerts: profile.notifications?.stockAlerts ?? false,
+          weeklyReports: profile.notifications?.weeklyReports ?? false,
+        }
+      });
     }
-  }, [profile, profileForm]);
+    if (storeSettings) {
+      storeForm.reset({
+        storeName: storeSettings.storeName || '',
+        storeAddress: storeSettings.storeAddress || '',
+      });
+    }
+  }, [profile, storeSettings, profileForm, storeForm, notificationForm]);
 
   const onProfileSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
     if (!firestore || !user) {
@@ -70,36 +104,33 @@ export default function SettingsPage() {
     setIsSavingProfile(false);
   };
 
-  // Store Settings Form
-  const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
-  const { data: storeSettings, isLoading: isStoreSettingsLoading } = useDoc<StoreSettings>(storeSettingsRef);
-
-  const storeForm = useForm<StoreFormValues>({
-    resolver: zodResolver(storeSchema),
-    defaultValues: {
-        storeName: '',
-        storeAddress: '',
-    }
-  });
-
-  useEffect(() => {
-      if (storeSettings) {
-          storeForm.reset({
-              storeName: storeSettings.storeName || '',
-              storeAddress: storeSettings.storeAddress || '',
-          });
-      }
-  }, [storeSettings, storeForm]);
-
   const onStoreSubmit: SubmitHandler<StoreFormValues> = async (data) => {
     if (!firestore || role !== 'super_admin' || !storeSettingsRef) {
         toast({ variant: 'destructive', title: 'Error', description: 'You do not have permission to perform this action.' });
         return;
     }
     setIsSavingStore(true);
-    setDocumentNonBlocking(storeSettingsRef, data, { merge: true }); // Using set with merge to create if it doesn't exist
+    setDocumentNonBlocking(storeSettingsRef, data, { merge: true });
     toast({ title: 'Store Settings Updated', description: 'The store details have been saved.' });
     setIsSavingStore(false);
+  };
+  
+  const onNotificationSubmit: SubmitHandler<NotificationFormValues> = async (data) => {
+    if (!firestore || !user) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not save preferences. User not found.' });
+      return;
+    }
+    setIsSavingNotifications(true);
+    const userDocRef = doc(firestore, 'userProfiles', user.uid);
+    // Use dot notation for updating nested fields
+    const updateData = {
+        'notifications.stockAlerts': data.notifications.stockAlerts,
+        'notifications.weeklyReports': data.notifications.weeklyReports,
+        updatedAt: serverTimestamp()
+    };
+    updateDocumentNonBlocking(userDocRef, updateData);
+    toast({ title: 'Preferences Updated', description: 'Your notification settings have been saved.' });
+    setIsSavingNotifications(false);
   };
 
   return (
@@ -240,27 +271,67 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
         <TabsContent value="notifications">
-          <Card>
-            <CardHeader>
-              <CardTitle>Notifications</CardTitle>
-              <CardDescription>
-                Configure how you receive notifications.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <Checkbox id="email-notifications" defaultChecked />
-                <Label htmlFor="email-notifications">Email me about critical stock alerts</Label>
-              </div>
-               <div className="flex items-center space-x-2">
-                <Checkbox id="weekly-reports" />
-                <Label htmlFor="weekly-reports">Send me weekly performance reports</Label>
-              </div>
-            </CardContent>
-             <CardFooter>
-              <Button>Save Preferences</Button>
-            </CardFooter>
-          </Card>
+          <form onSubmit={notificationForm.handleSubmit(onNotificationSubmit)}>
+            <Card>
+                <CardHeader>
+                <CardTitle>Notifications</CardTitle>
+                <CardDescription>
+                    Configure how you receive notifications.
+                </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                     {isProfileLoading ? (
+                        <div className="space-y-4">
+                            <div className="flex items-center space-x-2">
+                                <Skeleton className="h-4 w-4" />
+                                <Skeleton className="h-4 w-48" />
+                            </div>
+                            <div className="flex items-center space-x-2">
+                                <Skeleton className="h-4 w-4" />
+                                <Skeleton className="h-4 w-52" />
+                            </div>
+                        </div>
+                    ) : (
+                        <>
+                        <div className="flex items-center space-x-2">
+                            <Controller
+                                control={notificationForm.control}
+                                name="notifications.stockAlerts"
+                                render={({ field }) => (
+                                    <Checkbox
+                                    id="stockAlerts"
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    />
+                                )}
+                            />
+                            <Label htmlFor="stockAlerts">Email me about critical stock alerts</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                            <Controller
+                                control={notificationForm.control}
+                                name="notifications.weeklyReports"
+                                render={({ field }) => (
+                                    <Checkbox
+                                    id="weeklyReports"
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    />
+                                )}
+                            />
+                            <Label htmlFor="weeklyReports">Send me weekly performance reports</Label>
+                        </div>
+                        </>
+                    )}
+                </CardContent>
+                <CardFooter>
+                  <Button type="submit" disabled={isSavingNotifications || isProfileLoading}>
+                      {isSavingNotifications && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Save Preferences
+                  </Button>
+                </CardFooter>
+            </Card>
+          </form>
         </TabsContent>
       </Tabs>
     </div>

@@ -47,6 +47,10 @@ export type UserProfile = {
   role: UserRole;
   createdAt: any; // Can be Timestamp
   updatedAt: any; // Can be Timestamp
+  notifications?: {
+    stockAlerts?: boolean;
+    weeklyReports?: boolean;
+  };
 };
 
 export type Supplier = {

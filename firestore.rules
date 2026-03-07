@@ -35,12 +35,26 @@ service cloud.firestore {
     }
     
     function isCreatingOwnProfile(userId) {
-      return isOwner(userId) && request.resource.data.id == userId;
+      return isOwner(userId) && 
+             request.resource.data.id == userId &&
+             request.resource.data.email == request.auth.token.email;
     }
     
-    function isUpdatingProfileData() {
-      // Prevent changing the user ID and creation timestamp
-      return request.resource.data.id == resource.data.id && request.resource.data.createdAt == resource.data.createdAt;
+    function isUpdatingOwnProfile() {
+      // Users can update their own first name, last name, and notification settings.
+      // They CANNOT change their own role, email, ID, or creation date.
+      return request.resource.data.id == resource.data.id &&
+             request.resource.data.email == resource.data.email &&
+             request.resource.data.role == resource.data.role &&
+             request.resource.data.createdAt == resource.data.createdAt;
+    }
+    
+    function isAdminUpdatingProfile() {
+      // Admins can update first name, last name, and role.
+      // They CANNOT change the ID, email, or creation date.
+      return request.resource.data.id == resource.data.id &&
+             request.resource.data.email == resource.data.email &&
+             request.resource.data.createdAt == resource.data.createdAt;
     }
 
     // ----------------------------------------------------------------
@@ -50,8 +64,8 @@ service cloud.firestore {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
       allow create: if isCreatingOwnProfile(userId);
-      allow update: if (isOwner(userId) || isAdmin()) && isUpdatingProfileData();
-      allow delete: if isOwner(userId) || isAdmin();
+      allow update: if (isOwner(userId) && isUpdatingOwnProfile()) || (isAdmin() && isAdminUpdatingProfile());
+      allow delete: if isAdmin();
     }
 
     // ----------------------------------------------------------------
