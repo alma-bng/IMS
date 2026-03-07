@@ -10,7 +10,9 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
-const AiAssistantInputSchema = z.string().describe("The user's query to the assistant.");
+const AiAssistantInputSchema = z.object({
+  query: z.string().describe("The user's query to the assistant."),
+});
 export type AiAssistantInput = z.infer<typeof AiAssistantInputSchema>;
 
 const AiAssistantOutputSchema = z.string().describe("The assistant's conversational response.");
@@ -32,7 +34,7 @@ If you are asked to perform an action (e.g., "summarize sales"), but you lack th
 
 Keep your answers brief and to the point. You can use markdown for formatting lists, bolding, etc.
 
-User query: {{{prompt}}}`,
+User query: {{{query}}}`,
 });
 
 const aiAssistantFlow = ai.defineFlow(
@@ -41,8 +43,8 @@ const aiAssistantFlow = ai.defineFlow(
     inputSchema: AiAssistantInputSchema,
     outputSchema: AiAssistantOutputSchema,
   },
-  async (prompt) => {
-    const { output } = await aiAssistantPrompt(prompt);
+  async (input) => {
+    const { output } = await aiAssistantPrompt(input);
     return output!;
   },
 );

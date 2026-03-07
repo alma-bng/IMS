@@ -1,14 +1,15 @@
 'use server';
 
-import { aiAssistant } from '@/ai/flows/ai-assistant-flow';
+import { aiAssistant, type AiAssistantInput } from '@/ai/flows/ai-assistant-flow';
 import { z } from 'zod';
 
-const AiAssistantInputSchema = z.string();
+const inputQuerySchema = z.string();
 
 export async function getAssistantResponse(query: string) {
   try {
-    const validatedInput = AiAssistantInputSchema.parse(query);
-    const response = await aiAssistant(validatedInput);
+    const validatedQuery = inputQuerySchema.parse(query);
+    const flowInput: AiAssistantInput = { query: validatedQuery };
+    const response = await aiAssistant(flowInput);
     return { response };
   } catch (error) {
     console.error("Error in getAssistantResponse action:", error);
