@@ -4,8 +4,8 @@ import React, { useState, useEffect } from 'react';
 import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth, useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, setDocumentNonBlocking } from '@/firebase';
-import { doc, serverTimestamp } from 'firebase/firestore';
+import { useAuth, useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,6 @@ export default function SettingsPage() {
   // Profile Form
   const profileForm = useForm<ProfileFormValues>({
     resolver: zodResolver(profileSchema),
-    defaultValues: { firstName: '', lastName: '' }
   });
 
   // Store Settings Form
@@ -60,15 +59,11 @@ export default function SettingsPage() {
   const { data: storeSettings, isLoading: isStoreSettingsLoading } = useDoc<StoreSettings>(storeSettingsRef);
   const storeForm = useForm<StoreFormValues>({
     resolver: zodResolver(storeSchema),
-    defaultValues: { storeName: '', storeAddress: '' }
   });
 
   // Notification Form
   const notificationForm = useForm<NotificationFormValues>({
     resolver: zodResolver(notificationSchema),
-    defaultValues: {
-      notifications: { stockAlerts: false, weeklyReports: false }
-    }
   });
 
   useEffect(() => {
@@ -84,13 +79,23 @@ export default function SettingsPage() {
         }
       });
     }
+  }, [profile, profileForm, notificationForm]);
+
+  useEffect(() => {
     if (storeSettings) {
-      storeForm.reset({
-        storeName: storeSettings.storeName || '',
-        storeAddress: storeSettings.storeAddress || '',
-      });
+        storeForm.reset({
+            storeName: storeSettings.storeName || '',
+            storeAddress: storeSettings.storeAddress || '',
+        });
+    } else if (!isStoreSettingsLoading) {
+        // If loading is finished and there are no settings, reset to empty.
+        storeForm.reset({
+            storeName: '',
+            storeAddress: '',
+        });
     }
-  }, [profile, storeSettings, profileForm, storeForm, notificationForm]);
+  }, [storeSettings, isStoreSettingsLoading, storeForm]);
+
 
   const onProfileSubmit: SubmitHandler<ProfileFormValues> = async (data) => {
     if (!firestore || !user) {
@@ -110,9 +115,19 @@ export default function SettingsPage() {
         return;
     }
     setIsSavingStore(true);
-    setDocumentNonBlocking(storeSettingsRef, data, { merge: true });
-    toast({ title: 'Store Settings Updated', description: 'The store details have been saved.' });
-    setIsSavingStore(false);
+    try {
+      await setDoc(storeSettingsRef, data, { merge: true });
+      toast({ title: 'Store Settings Updated', description: 'The store details have been saved.' });
+    } catch (error: any) {
+      console.error("Failed to save store settings:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Save Failed',
+        description: error.message || "An unexpected error occurred."
+      });
+    } finally {
+      setIsSavingStore(false);
+    }
   };
   
   const onNotificationSubmit: SubmitHandler<NotificationFormValues> = async (data) => {
@@ -122,7 +137,6 @@ export default function SettingsPage() {
     }
     setIsSavingNotifications(true);
     const userDocRef = doc(firestore, 'userProfiles', user.uid);
-    // Use dot notation for updating nested fields
     const updateData = {
         'notifications.stockAlerts': data.notifications.stockAlerts,
         'notifications.weeklyReports': data.notifications.weeklyReports,
@@ -243,7 +257,7 @@ export default function SettingsPage() {
                     )}
                 </CardContent>
                 <CardFooter>
-                  <Button type="submit" disabled={isSavingStore || role !== 'super_admin'}>
+                  <Button type="submit" disabled={isSavingStore || isStoreSettingsLoading || role !== 'super_admin'}>
                     {isSavingStore && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Save Changes
                   </Button>
