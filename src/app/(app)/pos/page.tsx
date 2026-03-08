@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import type { CartItem, Product, StoreSettings } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart, Loader2 } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
@@ -20,6 +20,7 @@ import { useReactToPrint } from 'react-to-print';
 import { Receipt } from '@/components/app/receipt';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const PaystackIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -45,6 +46,7 @@ export default function POSPage() {
     const [cart, setCart] = useState<CartItem[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [amountTendered, setAmountTendered] = useState('');
+    const [activeTab, setActiveTab] = useState('products');
     
     const { toast } = useToast();
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
@@ -95,6 +97,7 @@ export default function POSPage() {
             return [...currentCart, { product, quantity: 1 }];
         });
         setSearchTerm('');
+        setActiveTab('cart');
     };
 
     const updateQuantity = (productId: string, newQuantity: number) => {
@@ -220,6 +223,7 @@ export default function POSPage() {
     const handleNewSale = () => {
         setIsCheckoutOpen(false);
         setLastCompletedOrder(null);
+        setActiveTab('products');
     }
 
     return (
@@ -245,68 +249,18 @@ export default function POSPage() {
                 <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 lg:flex-row">
                     <div className="flex-1 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
                          <Card className="lg:col-span-2 xl:col-span-3">
-                            <CardHeader>
-                                <div className='flex justify-between items-center'>
-                                    <CardTitle className="flex items-center gap-2">
-                                        {cart.length > 0 ? "Order Details" : "Product Catalog"}
-                                    </CardTitle>
-                                    {cart.length > 0 && 
-                                        <Button variant="link" className='text-destructive' onClick={clearCart}>
-                                            <X className='w-4 h-4 mr-1' /> Clear All
-                                        </Button>
-                                    }
+                            <Tabs value={activeTab} onValueChange={setActiveTab}>
+                                <div className='p-4 border-b'>
+                                    <TabsList className="grid w-full grid-cols-2">
+                                        <TabsTrigger value="products">Product Catalog</TabsTrigger>
+                                        <TabsTrigger value="cart">
+                                            <span className='mr-2'>Order Details</span>
+                                            <Badge variant={activeTab === 'cart' ? 'default' : 'secondary'}>{cart.length}</Badge>
+                                        </TabsTrigger>
+                                    </TabsList>
                                 </div>
-                            </CardHeader>
-                            <CardContent className="p-0">
-                                {cart.length > 0 ? (
-                                    <div className="overflow-x-auto">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead className='w-[60%]'>PRODUCT</TableHead>
-                                                    <TableHead>PRICE</TableHead>
-                                                    <TableHead>QUANTITY</TableHead>
-                                                    <TableHead>SUBTOTAL</TableHead>
-                                                    <TableHead className='text-right'>ACTION</TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {cart.map(item => (
-                                                    <TableRow key={item.product.id}>
-                                                        <TableCell>
-                                                            <div className="flex items-center gap-3">
-                                                                <Image src={item.product.image} alt={item.product.name} width={40} height={40} className='rounded-md' />
-                                                                <div>
-                                                                    <p className='font-medium'>{item.product.name}</p>
-                                                                    <p className='text-xs text-muted-foreground'>SKU: {item.product.sku} | Stock: {item.product.stock}</p>
-                                                                </div>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell>KES {item.product.price.toFixed(2)}</TableCell>
-                                                        <TableCell>
-                                                            <div className="flex items-center gap-2">
-                                                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
-                                                                    <Minus className="h-3 w-3" />
-                                                                </Button>
-                                                                <span className="text-sm w-4 text-center">{item.quantity}</span>
-                                                                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
-                                                                    <Plus className="h-3 w-3" />
-                                                                </Button>
-                                                            </div>
-                                                        </TableCell>
-                                                        <TableCell className='font-semibold'>KES {(item.product.price * item.quantity).toFixed(2)}</TableCell>
-                                                        <TableCell className="text-right">
-                                                            <Button variant="ghost" size="icon" onClick={() => updateQuantity(item.product.id, 0)}>
-                                                                <Trash2 className="w-4 h-4 text-destructive" />
-                                                            </Button>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                ))}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                ) : (
-                                    <ScrollArea className="h-[70vh]">
+                                <TabsContent value="products" className='m-0'>
+                                     <ScrollArea className="h-[calc(70vh-60px)]">
                                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 p-4">
                                             {productsLoading && [...Array(10)].map((_, i) => <Card key={i} className="animate-pulse bg-muted h-48" />)}
                                             {filteredProducts.map(product => (
@@ -323,8 +277,70 @@ export default function POSPage() {
                                             ))}
                                         </div>
                                     </ScrollArea>
-                                )}
-                            </CardContent>
+                                </TabsContent>
+                                <TabsContent value="cart" className='m-0'>
+                                    {cart.length > 0 ? (
+                                        <div className="overflow-x-auto">
+                                            <Table>
+                                                <TableHeader>
+                                                    <TableRow>
+                                                        <TableHead className='w-[60%]'>PRODUCT</TableHead>
+                                                        <TableHead>PRICE</TableHead>
+                                                        <TableHead>QUANTITY</TableHead>
+                                                        <TableHead>SUBTOTAL</TableHead>
+                                                        <TableHead className='text-right'>
+                                                            <Button variant="link" size="sm" className='text-destructive' onClick={clearCart}>
+                                                                <X className='w-3 h-3 mr-1' /> Clear
+                                                            </Button>
+                                                        </TableHead>
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
+                                                    {cart.map(item => (
+                                                        <TableRow key={item.product.id}>
+                                                            <TableCell>
+                                                                <div className="flex items-center gap-3">
+                                                                    <Image src={item.product.image} alt={item.product.name} width={40} height={40} className='rounded-md' />
+                                                                    <div>
+                                                                        <p className='font-medium'>{item.product.name}</p>
+                                                                        <p className='text-xs text-muted-foreground'>SKU: {item.product.sku} | Stock: {item.product.stock}</p>
+                                                                    </div>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell>KES {item.product.price.toFixed(2)}</TableCell>
+                                                            <TableCell>
+                                                                <div className="flex items-center gap-2">
+                                                                    <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity - 1)}>
+                                                                        <Minus className="h-3 w-3" />
+                                                                    </Button>
+                                                                    <span className="text-sm w-4 text-center">{item.quantity}</span>
+                                                                    <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => updateQuantity(item.product.id, item.quantity + 1)}>
+                                                                        <Plus className="h-3 w-3" />
+                                                                    </Button>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className='font-semibold'>KES {(item.product.price * item.quantity).toFixed(2)}</TableCell>
+                                                            <TableCell className="text-right">
+                                                                <Button variant="ghost" size="icon" onClick={() => updateQuantity(item.product.id, 0)}>
+                                                                    <Trash2 className="w-4 h-4 text-destructive" />
+                                                                </Button>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    ))}
+                                                </TableBody>
+                                            </Table>
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center text-center p-8 text-muted-foreground h-[calc(70vh-60px)]">
+                                            <ShoppingCart className="mx-auto h-12 w-12" />
+                                            <h3 className="mt-4 text-lg font-semibold">Your cart is empty</h3>
+                                            <p className="mt-2 text-sm">
+                                                Click on the 'Product Catalog' tab to start adding items.
+                                            </p>
+                                        </div>
+                                    )}
+                                </TabsContent>
+                            </Tabs>
                         </Card>
                     </div>
 
@@ -484,5 +500,7 @@ export default function POSPage() {
         </>
     );
 }
+
+    
 
     
