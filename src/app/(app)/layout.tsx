@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useAuth } from "@/components/app/auth-provider";
+import { useAuthContext } from "@/components/app/auth-provider";
 import { Sidebar, SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { SidebarNav } from "@/components/app/sidebar-nav";
 import { Header } from "@/components/app/header";
@@ -11,7 +11,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, isUserLoading } = useAuth();
+  const { user, isUserLoading } = useAuthContext();
   const router = useRouter();
 
   useEffect(() => {

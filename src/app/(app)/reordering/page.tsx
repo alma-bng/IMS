@@ -12,11 +12,6 @@ export default function ReorderingPage() {
   const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
   const { data: products, isLoading } = useCollection<Product>(productsRef);
 
-  const productOptions = React.useMemo(() => 
-    (products || []).map(p => ({ value: p.id, label: p.name })), 
-    [products]
-  );
-
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
         <div className="space-y-2">
@@ -25,7 +20,7 @@ export default function ReorderingPage() {
                 Select a product to get AI-powered reordering suggestions. The model analyzes historical sales data and current inventory levels to recommend optimal reorder points and quantities.
             </p>
         </div>
-        <ReorderAnalysis products={productOptions} isLoading={isLoading} />
+        <ReorderAnalysis products={products || []} isLoading={isLoading} />
     </div>
   );
 }

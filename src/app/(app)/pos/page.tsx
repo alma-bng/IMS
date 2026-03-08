@@ -13,7 +13,7 @@ import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, 
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
-import { useAuth } from '@/components/app/auth-provider';
+import { useAuthContext } from '@/components/app/auth-provider';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
@@ -59,7 +59,7 @@ export default function POSPage() {
     const [isPrinting, setIsPrinting] = useState(false);
     const [orderToPrint, setOrderToPrint] = useState<CompletedOrder | null>(null);
 
-    const { user, profile } = useAuth();
+    const { user, profile } = useAuthContext();
     const firestore = useFirestore();
 
     const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
@@ -78,13 +78,18 @@ export default function POSPage() {
         };
     }, [searchTerm]);
 
+    const printOrder = (order: CompletedOrder) => {
+        setOrderToPrint(order);
+        setIsPrinting(true);
+    };
+    
     useEffect(() => {
         if (isPrinting) {
             const handleAfterPrint = () => {
                 setIsPrinting(false);
                 setOrderToPrint(null);
+                window.removeEventListener('afterprint', handleAfterPrint);
             };
-    
             window.addEventListener('afterprint', handleAfterPrint);
             
             const timer = setTimeout(() => {
@@ -278,7 +283,7 @@ export default function POSPage() {
             toast({ variant: 'destructive', title: 'Cart is empty' });
             return;
         }
-        setOrderToPrint({
+        const order = {
             id: 'PREVIEW',
             cart,
             total: totalPayable,
@@ -288,15 +293,14 @@ export default function POSPage() {
             createdAt: new Date(),
             amountTendered: tenderedAmount ? Number(amountTendered) : undefined,
             changeDue: tenderedAmount && Number(amountTendered) > totalPayable ? changeDue : undefined,
-        });
-        setIsPrinting(true);
+        };
+        printOrder(order);
     };
 
     const handlePrintFinalReceipt = () => {
         if (lastCompletedOrder) {
-            setOrderToPrint(lastCompletedOrder);
             setIsCheckoutOpen(false);
-            setIsPrinting(true);
+            printOrder(lastCompletedOrder);
         }
     };
 
@@ -550,7 +554,7 @@ export default function POSPage() {
                         <div className="flex flex-col items-center text-center">
                             <CheckCircle className="h-16 w-16 text-green-500 mb-4" />
                             <DialogTitle className="text-2xl">Transaction Successful</DialogTitle>
-                            <DialogDescription className="mt-2">
+                            <DialogDescription>
                                 Your sale has been processed.
                             </DialogDescription>
                         </div>

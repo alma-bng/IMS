@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useAuth } from '@/components/app/auth-provider';
+import { useAuthContext } from '@/components/app/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking, setDocumentNonBlocking } from '@/firebase';
 import { collection, query, orderBy, doc, serverTimestamp } from 'firebase/firestore';
 import type { UserProfile, UserRole } from '@/lib/types';
@@ -99,7 +100,7 @@ const permissions = [
 ]
 
 export default function UsersPage() {
-    const { role: currentUserRole, isProfileLoading, profile } = useAuth();
+    const { role: currentUserRole, isProfileLoading, profile } = useAuthContext();
     const firestore = useFirestore();
     const [page, setPage] = useState(1);
     const rowsPerPage = 5;

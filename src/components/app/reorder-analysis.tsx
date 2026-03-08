@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,7 +22,7 @@ const FormSchema = z.object({
 });
 
 interface ReorderAnalysisProps {
-  products: { value: string; label: string }[];
+  products: Product[];
   isLoading: boolean;
 }
 
@@ -36,6 +36,11 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
   const form = useForm<z.infer<typeof FormSchema>>({
     resolver: zodResolver(FormSchema),
   });
+
+  const productOptions = useMemo(() => 
+    products.map(p => ({ value: p.id, label: p.name })),
+    [products]
+  );
 
   const selectedProductId = form.watch('productId');
 
@@ -51,7 +56,7 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
     setError(null);
     setSuggestion(null);
 
-    const fullProduct = products.find(p => p.value === data.productId);
+    const fullProduct = products.find(p => p.id === data.productId);
     if (!fullProduct) {
         setError("Selected product not found.");
         setLoading(false);
@@ -77,11 +82,8 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
     }).filter(s => s.quantitySold > 0);
     
     const input: AiReorderSuggestionsInput = {
-      productName: fullProduct.label,
-      // We need to get the full product object to get current stock
-      // This is a limitation of the current structure. For now, let's mock it.
-      // A better implementation would fetch the single product doc.
-      currentStockLevel: 50, // MOCK VALUE
+      productName: fullProduct.name,
+      currentStockLevel: fullProduct.stock,
       historicalSalesData,
       supplierLeadTimeDays: Math.floor(Math.random() * 5) + 3,
     };
@@ -119,7 +121,7 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        {products.map(product => (
+                        {productOptions.map(product => (
                           <SelectItem key={product.value} value={product.value}>
                             {product.label}
                           </SelectItem>
@@ -192,6 +194,7 @@ export function ReorderAnalysis({ products, isLoading: productsLoading }: Reorde
                  <div className="flex items-start gap-3">
                   <div className="p-2 bg-primary/10 rounded-md"><AlertTriangle className="h-5 w-5 text-primary" /></div>
                   <div>
+                    <p className="text-muted-foreground">Stockout Risk</p>
                     <p className={`font-bold text-lg ${suggestion.stockoutRiskLevel === 'High' ? 'text-destructive' : suggestion.stockoutRiskLevel === 'Medium' ? 'text-accent' : ''}`}>{suggestion.stockoutRiskLevel}</p>
                   </div>
                 </div>

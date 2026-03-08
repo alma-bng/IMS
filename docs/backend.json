@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Product": {
@@ -5,129 +6,46 @@
       "description": "Represents an item for sale in the inventory.",
       "type": "object",
       "properties": {
-        "sku": {
-          "type": "string",
-          "description": "Stock Keeping Unit."
-        },
-        "name": {
-          "type": "string",
-          "description": "Product name."
-        },
-        "category": {
-          "type": "string",
-          "description": "Product category."
-        },
-        "stock": {
-          "type": "number",
-          "description": "Current stock quantity."
-        },
-        "price": {
-          "type": "number",
-          "description": "Price per unit in KES."
-        },
-        "supplier": {
-          "type": "string",
-          "description": "Name of the supplier."
-        },
-        "image": {
-          "type": "string",
-          "description": "URL of the product image."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "sku": { "type": "string", "description": "Stock Keeping Unit." },
+        "name": { "type": "string", "description": "Product name." },
+        "category": { "type": "string", "description": "Product category." },
+        "stock": { "type": "number", "description": "Current stock quantity." },
+        "price": { "type": "number", "description": "Price per unit in KES." },
+        "supplier": { "type": "string", "description": "Name of the supplier." },
+        "image": { "type": "string", "description": "URL of the product image." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "sku",
-        "name",
-        "category",
-        "stock",
-        "price",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["sku", "name", "category", "stock", "price", "createdAt", "updatedAt"]
     },
     "Sale": {
       "title": "Sale",
       "description": "Represents a single transaction with one or more products.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the sale record, matching the document ID."
-        },
+        "id": { "type": "string", "description": "Unique identifier for the sale record, matching the document ID." },
         "items": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "productId": {
-                "type": "string"
-              },
-              "productName": {
-                "type": "string"
-              },
-              "quantity": {
-                "type": "number"
-              },
-              "price": {
-                "type": "number"
-              }
+              "productId": { "type": "string" },
+              "productName": { "type": "string" },
+              "quantity": { "type": "number" },
+              "price": { "type": "number" }
             },
-            "required": [
-              "productId",
-              "productName",
-              "quantity",
-              "price"
-            ]
+            "required": ["productId", "productName", "quantity", "price"]
           }
         },
-        "productIds": {
-          "type": "array",
-          "description": "An array of product IDs included in the sale for querying purposes.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "subtotal": {
-          "type": "number",
-          "description": "The total price of all items before VAT."
-        },
-        "vat": {
-          "type": "number",
-          "description": "The total VAT amount for the sale (16%)."
-        },
-        "totalPrice": {
-          "type": "number"
-        },
-        "paymentMethod": {
-          "type": "string"
-        },
-        "userId": {
-          "type": "string",
-          "description": "The ID of the user (cashier) who made the sale."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "productIds": { "type": "array", "description": "An array of product IDs included in the sale for querying purposes.", "items": { "type": "string" } },
+        "subtotal": { "type": "number", "description": "The total price of all items before VAT." },
+        "vat": { "type": "number", "description": "The total VAT amount for the sale (16%)." },
+        "totalPrice": { "type": "number" },
+        "paymentMethod": { "type": "string" },
+        "userId": { "type": "string", "description": "The ID of the user (cashier) who made the sale." },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "items",
-        "productIds",
-        "subtotal",
-        "vat",
-        "totalPrice",
-        "paymentMethod",
-        "userId",
-        "createdAt"
-      ]
+      "required": ["id", "items", "productIds", "subtotal", "vat", "totalPrice", "paymentMethod", "userId", "createdAt"]
     },
     "UserProfile": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -135,412 +53,136 @@
       "type": "object",
       "description": "Represents a user account within the Momentum Analytics application, linking to an assigned role.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the UserProfile entity, matching the Firebase Auth UID."
-        },
-        "email": {
-          "type": "string",
-          "description": "The user's email address, used for identification and communication. Must be unique.",
-          "format": "email"
-        },
-        "firstName": {
-          "type": "string",
-          "description": "The first name of the user."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "The last name of the user."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp indicating when the user profile was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp indicating when the user profile was last updated.",
-          "format": "date-time"
-        },
-        "role": {
-          "type": "string",
-          "description": "The role assigned to the user.",
-          "enum": [
-            "super_admin",
-            "admin",
-            "inventory_manager",
-            "cashier",
-            "finance"
-          ]
-        },
+        "id": { "type": "string", "description": "Unique identifier for the UserProfile entity, matching the Firebase Auth UID." },
+        "email": { "type": "string", "description": "The user's email address, used for identification and communication. Must be unique.", "format": "email" },
+        "firstName": { "type": "string", "description": "The first name of the user." },
+        "lastName": { "type": "string", "description": "The last name of the user." },
+        "createdAt": { "type": "string", "description": "Timestamp indicating when the user profile was created.", "format": "date-time" },
+        "updatedAt": { "type": "string", "description": "Timestamp indicating when the user profile was last updated.", "format": "date-time" },
+        "role": { "type": "string", "description": "The role assigned to the user.", "enum": ["super_admin", "admin", "inventory_manager", "cashier", "finance"] },
         "notifications": {
           "type": "object",
           "description": "User's notification preferences.",
           "properties": {
-            "stockAlerts": {
-              "type": "boolean",
-              "description": "Receive email notifications for critical stock alerts."
-            },
-            "weeklyReports": {
-              "type": "boolean",
-              "description": "Receive weekly performance reports via email."
-            }
+            "stockAlerts": { "type": "boolean", "description": "Receive email notifications for critical stock alerts." },
+            "weeklyReports": { "type": "boolean", "description": "Receive weekly performance reports via email." }
           }
         }
       },
-      "required": [
-        "id",
-        "email",
-        "firstName",
-        "lastName",
-        "createdAt",
-        "role"
-      ]
+      "required": ["id", "email", "firstName", "lastName", "createdAt", "role"]
     },
     "Supplier": {
       "title": "Supplier",
       "description": "Represents a supplier or vendor.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the supplier."
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the supplier company."
-        },
-        "category": {
-          "type": "string",
-          "description": "The category of goods the supplier provides."
-        },
-        "contactName": {
-          "type": "string",
-          "description": "Name of the primary contact person."
-        },
-        "contactEmail": {
-          "type": "string",
-          "format": "email",
-          "description": "Email of the primary contact."
-        },
-        "leadTimeDays": {
-          "type": "number",
-          "description": "Average lead time in days for an order."
-        },
-        "rating": {
-          "type": "number",
-          "description": "Supplier performance rating from 1 to 5."
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "Active",
-            "On Hold",
-            "Review"
-          ],
-          "description": "Current status of the supplier."
-        },
-        "totalSpent": {
-          "type": "number",
-          "description": "Total amount spent with this supplier in KES."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "id": { "type": "string", "description": "Unique identifier for the supplier." },
+        "name": { "type": "string", "description": "Name of the supplier company." },
+        "category": { "type": "string", "description": "The category of goods the supplier provides." },
+        "contactName": { "type": "string", "description": "Name of the primary contact person." },
+        "contactEmail": { "type": "string", "format": "email", "description": "Email of the primary contact." },
+        "leadTimeDays": { "type": "number", "description": "Average lead time in days for an order." },
+        "rating": { "type": "number", "description": "Supplier performance rating from 1 to 5." },
+        "status": { "type": "string", "enum": ["Active", "On Hold", "Review"], "description": "Current status of the supplier." },
+        "totalSpent": { "type": "number", "description": "Total amount spent with this supplier in KES." },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "name",
-        "category",
-        "contactName",
-        "contactEmail",
-        "status",
-        "createdAt"
-      ]
+      "required": ["id", "name", "category", "contactName", "contactEmail", "status", "createdAt"]
     },
     "PurchaseOrder": {
       "title": "Purchase Order",
       "description": "Represents a purchase order sent to a supplier.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the purchase order."
-        },
-        "poNumber": {
-          "type": "string",
-          "description": "Human-readable purchase order number (e.g., #PO-88219)."
-        },
-        "supplierId": {
-          "type": "string",
-          "description": "The ID of the supplier for this order."
-        },
-        "supplierName": {
-          "type": "string",
-          "description": "The name of the supplier."
-        },
-        "orderDate": {
-          "type": "string",
-          "format": "date-time",
-          "description": "The date the purchase order was created."
-        },
-        "totalAmount": {
-          "type": "number",
-          "description": "Total cost of the purchase order in KES."
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "Pending",
-            "Shipped",
-            "Received",
-            "Canceled"
-          ],
-          "description": "Current status of the purchase order."
-        },
+        "id": { "type": "string", "description": "Unique identifier for the purchase order." },
+        "poNumber": { "type": "string", "description": "Human-readable purchase order number (e.g., #PO-88219)." },
+        "supplierId": { "type": "string", "description": "The ID of the supplier for this order." },
+        "supplierName": { "type": "string", "description": "The name of the supplier." },
+        "orderDate": { "type": "string", "format": "date-time", "description": "The date the purchase order was created." },
+        "totalAmount": { "type": "number", "description": "Total cost of the purchase order in KES." },
+        "status": { "type": "string", "enum": ["Pending", "Shipped", "Received", "Canceled"], "description": "Current status of the purchase order." },
         "items": {
           "type": "array",
           "items": {
             "type": "object",
             "properties": {
-              "productId": {
-                "type": "string"
-              },
-              "productName": {
-                "type": "string"
-              },
-              "quantity": {
-                "type": "number"
-              },
-              "cost": {
-                "type": "number"
-              }
+              "productId": { "type": "string" },
+              "productName": { "type": "string" },
+              "quantity": { "type": "number" },
+              "cost": { "type": "number" }
             },
-            "required": [
-              "productId",
-              "quantity",
-              "cost"
-            ]
+            "required": ["productId", "quantity", "cost"]
           }
         },
-        "userId": {
-          "type": "string",
-          "description": "The ID of the user who created the PO."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "userId": { "type": "string", "description": "The ID of the user who created the PO." },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "poNumber",
-        "supplierId",
-        "supplierName",
-        "orderDate",
-        "totalAmount",
-        "status",
-        "userId",
-        "createdAt"
-      ]
+      "required": ["id", "poNumber", "supplierId", "supplierName", "orderDate", "totalAmount", "status", "userId", "createdAt"]
     },
     "AuditLog": {
       "title": "Audit Log",
       "description": "Records significant actions performed by users.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the log entry."
-        },
-        "actorId": {
-          "type": "string",
-          "description": "The ID of the user who performed the action."
-        },
-        "actorEmail": {
-          "type": "string",
-          "description": "The email of the acting user."
-        },
-        "action": {
-          "type": "string",
-          "description": "The type of action performed (e.g., 'USER_ROLE_UPDATE')."
-        },
+        "id": { "type": "string", "description": "Unique identifier for the log entry." },
+        "actorId": { "type": "string", "description": "The ID of the user who performed the action." },
+        "actorEmail": { "type": "string", "description": "The email of the acting user." },
+        "action": { "type": "string", "description": "The type of action performed (e.g., 'USER_ROLE_UPDATE')." },
         "target": {
           "type": "object",
           "properties": {
-            "type": {
-              "type": "string",
-              "description": "The type of entity affected (e.g., 'UserProfile')."
-            },
-            "id": {
-              "type": "string",
-              "description": "The ID of the affected entity."
-            },
-            "displayName": {
-              "type": "string",
-              "description": "A display name for the target, e.g., user's email."
-            }
+            "type": { "type": "string", "description": "The type of entity affected (e.g., 'UserProfile')." },
+            "id": { "type": "string", "description": "The ID of the affected entity." },
+            "displayName": { "type": "string", "description": "A display name for the target, e.g., user's email." }
           }
         },
-        "details": {
-          "type": "string",
-          "description": "A human-readable description of the change."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "details": { "type": "string", "description": "A human-readable description of the change." },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "id",
-        "actorId",
-        "actorEmail",
-        "action",
-        "target",
-        "details",
-        "createdAt"
-      ]
+      "required": ["id", "actorId", "actorEmail", "action", "target", "details", "createdAt"]
     },
     "StoreSettings": {
       "title": "Store Settings",
       "description": "Global settings for the store.",
       "type": "object",
       "properties": {
-        "storeName": {
-          "type": "string",
-          "description": "The name of the store."
-        },
-        "storeAddress": {
-          "type": "string",
-          "description": "The physical address of the store."
-        }
+        "storeName": { "type": "string", "description": "The name of the store." },
+        "storeAddress": { "type": "string", "description": "The physical address of the store." }
       },
-      "required": [
-        "storeName",
-        "storeAddress"
-      ]
+      "required": ["storeName", "storeAddress"]
     }
   },
   "auth": {
-    "providers": [
-      "password"
-    ]
+    "providers": ["password"]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/products/{productId}",
-        "definition": {
-          "entityName": "Product",
-          "schema": {
-            "$ref": "#/backend/entities/Product"
-          },
-          "description": "Stores individual product details.",
-          "params": [
-            {
-              "name": "productId",
-              "description": "The unique identifier for the product."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/sales/{saleId}",
-        "definition": {
-          "entityName": "Sale",
-          "schema": {
-            "$ref": "#/backend/entities/Sale"
-          },
-          "description": "Stores individual sale transaction records.",
-          "params": [
-            {
-              "name": "saleId",
-              "description": "The unique identifier for the sale record."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/userProfiles/{userId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": {
-            "$ref": "#/backend/entities/UserProfile"
-          },
-          "description": "Stores individual user profiles, where the document ID matches the user's authenticated UID.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user, matching 'request.auth.uid'."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/suppliers/{supplierId}",
-        "definition": {
-          "entityName": "Supplier",
-          "schema": {
-            "$ref": "#/backend/entities/Supplier"
-          },
-          "description": "Stores supplier and vendor information.",
-          "params": [
-            {
-              "name": "supplierId",
-              "description": "The unique identifier for the supplier."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/purchaseOrders/{purchaseOrderId}",
-        "definition": {
-          "entityName": "PurchaseOrder",
-          "schema": {
-            "$ref": "#/backend/entities/PurchaseOrder"
-          },
-          "description": "Stores purchase order records.",
-          "params": [
-            {
-              "name": "purchaseOrderId",
-              "description": "The unique identifier for the purchase order."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/auditLogs/{auditLogId}",
-        "definition": {
-          "entityName": "AuditLog",
-          "schema": {
-            "$ref": "#/backend/entities/AuditLog"
-          },
-          "description": "Stores a log of important system events for auditing.",
-          "params": [
-            {
-              "name": "auditLogId",
-              "description": "The unique identifier for the audit log entry."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/settings/{settingsId}",
-        "definition": {
-          "entityName": "StoreSettings",
-          "schema": {
-            "$ref": "#/backend/entities/StoreSettings"
-          },
-          "description": "Stores global application settings. Use a single document with a fixed ID like 'store'.",
-          "params": [
-            {
-              "name": "settingsId",
-              "description": "The unique identifier for the settings document (e.g., 'store')."
-            }
-          ]
-        }
-      }
-    ]
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Stores individual product details."
+    },
+    "/sales/{saleId}": {
+      "schema": { "$ref": "#/entities/Sale" },
+      "description": "Stores individual sale transaction records."
+    },
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores individual user profiles, where the document ID matches the user's authenticated UID."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Stores supplier and vendor information."
+    },
+    "/purchaseOrders/{purchaseOrderId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "Stores purchase order records."
+    },
+    "/auditLogs/{auditLogId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Stores a log of important system events for auditing."
+    },
+    "/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Stores global application settings. Use a single document with a fixed ID like 'store'."
+    }
   }
 }

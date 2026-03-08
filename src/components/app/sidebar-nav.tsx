@@ -15,8 +15,8 @@ import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Image from "next/image";
 import { Button } from '@/components/ui/button';
-import { useAuth as useFirebaseAuth } from "@/firebase";
-import { useAuth } from "@/components/app/auth-provider";
+import { useAuth } from "@/firebase";
+import { useAuthContext } from "@/components/app/auth-provider";
 import { NAV_ITEMS, ALL_ROLES } from "@/lib/roles";
 import { LogOut } from 'lucide-react';
 import { signOut } from 'firebase/auth';
@@ -24,8 +24,8 @@ import { useToast } from '@/hooks/use-toast';
 
 export function SidebarNav() {
   const pathname = usePathname();
-  const { profile, role } = useAuth();
-  const auth = useFirebaseAuth();
+  const { profile, role } = useAuthContext();
+  const auth = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 

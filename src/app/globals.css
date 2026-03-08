@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -87,23 +88,17 @@ body {
   font-family: 'Inter', sans-serif;
 }
 
-@layer utilities {
-  @media screen {
-    .printable-receipt {
-      display: none;
-    }
+@media print {
+  body > *:not(.printable-receipt) {
+    display: none !important;
   }
 
-  @media print {
-    body > *:not(.printable-receipt) {
-      display: none;
-    }
-    .printable-receipt {
-      display: block;
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-    }
+  .printable-receipt {
+    display: block !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
   }
 }

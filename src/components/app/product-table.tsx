@@ -90,7 +90,7 @@ export function ProductTable({ data, onEdit, onDelete, isLoading }: ProductTable
               <TableHead>Product Name</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>SKU</TableHead>
-              <TableHead>Variant</TableHead>
+              <TableHead>Stock</TableHead>
               <TableHead>Price</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right w-[100px]">Actions</TableHead>
@@ -115,10 +115,7 @@ export function ProductTable({ data, onEdit, onDelete, isLoading }: ProductTable
                 </TableCell>
                 <TableCell>{product.category}</TableCell>
                 <TableCell>{product.sku}</TableCell>
-                <TableCell>
-                  <div className="font-medium">{(product.stock % 5) + 1}</div>
-                  <div className="text-xs text-muted-foreground">Varies on: Size, Color</div>
-                </TableCell>
+                <TableCell className="font-medium">{product.stock}</TableCell>
                 <TableCell className="font-semibold">KES {product.price.toFixed(2)}</TableCell>
                 <TableCell>{getStatusBadge(product.stock)}</TableCell>
                 <TableCell className="text-right">

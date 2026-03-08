@@ -1,10 +1,11 @@
+
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useAuth, useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { useAuthContext, useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 
@@ -42,7 +43,7 @@ type StoreFormValues = z.infer<typeof storeSchema>;
 type NotificationFormValues = z.infer<typeof notificationSchema>;
 
 export default function SettingsPage() {
-  const { profile, isProfileLoading, user, role } = useAuth();
+  const { profile, isProfileLoading, user, role } = useAuthContext();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [isSavingProfile, setIsSavingProfile] = useState(false);

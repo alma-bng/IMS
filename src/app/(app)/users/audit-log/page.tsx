@@ -1,7 +1,8 @@
+
 'use client';
 
 import React from 'react';
-import { useAuth } from '@/components/app/auth-provider';
+import { useAuthContext } from '@/components/app/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, query, orderBy } from 'firebase/firestore';
 import type { AuditLog } from '@/lib/types';
@@ -27,7 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 
 export default function AuditLogPage() {
-    const { role: currentUserRole, isProfileLoading } = useAuth();
+    const { role: currentUserRole, isProfileLoading } = useAuthContext();
     const firestore = useFirestore();
 
     const canViewPage = !isProfileLoading && (currentUserRole === 'admin' || currentUserRole === 'super_admin');

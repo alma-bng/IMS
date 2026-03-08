@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useAuth } from '@/components/app/auth-provider';
+import { useAuthContext } from '@/components/app/auth-provider';
 import { useRouter } from 'next/navigation';
 import { KpiCard } from "@/components/app/kpi-card";
 import { ProductPerformanceChart } from "@/components/app/product-performance-chart";
@@ -15,7 +15,7 @@ import { collection, query, orderBy } from "firebase/firestore";
 import type { Sale } from "@/lib/types";
 
 export default function DashboardPage() {
-  const { role, isProfileLoading } = useAuth();
+  const { role, isProfileLoading } = useAuthContext();
   const router = useRouter();
   const firestore = useFirestore();
 
