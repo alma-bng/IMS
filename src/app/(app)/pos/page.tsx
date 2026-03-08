@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import type { CartItem, Product, StoreSettings } from "@/lib/types";
+import type { CartItem, Product, StoreSettings, SaleItem } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
 import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
@@ -33,8 +33,8 @@ type PaymentMethod = 'CASH' | 'CARD' | 'SCAN' | 'PAYSTACK';
 
 type CompletedOrder = {
     id: string;
-    cart: CartItem[];
-    total: number;
+    items: SaleItem[];
+    totalPrice: number;
     subtotal: number;
     vat: number;
     paymentMethod: PaymentMethod;
@@ -91,6 +91,8 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
+        const existingItem = cart.find(item => item.product.id === product.id);
+
         if (product.stock <= 0) {
             toast({
                 variant: "destructive",
@@ -100,7 +102,6 @@ export default function POSPage() {
             return;
         }
 
-        const existingItem = cart.find(item => item.product.id === product.id);
         if (existingItem && existingItem.quantity >= product.stock) {
             toast({
                 variant: "destructive",
@@ -109,7 +110,7 @@ export default function POSPage() {
             });
             return;
         }
-
+        
         setCart(currentCart => {
             if (existingItem) {
                 return currentCart.map(item =>
@@ -193,8 +194,8 @@ export default function POSPage() {
             await batch.commit();
             setLastCompletedOrder({
                 id: saleDocRef.id,
-                cart: [...cart],
-                total: totalPayable,
+                items: saleData.items,
+                totalPrice: totalPayable,
                 subtotal: cartSubtotal,
                 vat: vat,
                 paymentMethod: method,
@@ -266,13 +267,18 @@ export default function POSPage() {
             toast({ variant: 'destructive', title: 'Cart is empty' });
             return;
         }
-        const order = {
+        const order: CompletedOrder = {
             id: 'PREVIEW',
-            cart,
-            total: totalPayable,
+            items: cart.map(item => ({
+                productId: item.product.id,
+                productName: item.product.name,
+                quantity: item.quantity,
+                price: item.product.price,
+            })),
+            totalPrice: totalPayable,
             subtotal: cartSubtotal,
             vat,
-            paymentMethod,
+            paymentMethod: paymentMethod,
             createdAt: new Date(),
             amountTendered: tenderedAmount ? Number(amountTendered) : undefined,
             changeDue: tenderedAmount && Number(amountTendered) > totalPayable ? changeDue : undefined,
@@ -290,14 +296,40 @@ export default function POSPage() {
     };
 
     const handlePrint = () => {
-        const handleAfterPrint = () => {
-            document.body.classList.remove('printing-active');
-            window.removeEventListener('afterprint', handleAfterPrint);
-        };
-        window.addEventListener('afterprint', handleAfterPrint);
-        document.body.classList.add('printing-active');
-        window.print();
+        const printableArea = document.getElementById('receipt-to-print');
+        if (!printableArea) return;
+    
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            toast({ variant: 'destructive', title: 'Could not open print window. Please disable your pop-up blocker.' });
+            return;
+        }
+    
+        const styles = Array.from(document.styleSheets)
+            .map(styleSheet => {
+                try {
+                    return Array.from(styleSheet.cssRules)
+                        .map(rule => rule.cssText)
+                        .join('');
+                } catch (e) {
+                    console.warn('Cannot access stylesheet:', e);
+                    return '';
+                }
+            })
+            .join('');
+
+        printWindow.document.write('<html><head><title>Print Receipt</title>');
+        printWindow.document.write(`<style>${styles}</style>`);
+        printWindow.document.write('</head><body>');
+        printWindow.document.write(printableArea.innerHTML);
+        printWindow.document.write('</body></html>');
+    
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+        printWindow.close();
     };
+
 
     return (
         <>
@@ -537,7 +569,7 @@ export default function POSPage() {
                     <div className="py-4 space-y-4">
                         <div className="bg-muted rounded-lg p-4 text-center">
                             <p className="text-sm text-muted-foreground">TOTAL CHARGED</p>
-                            <p className="text-4xl font-bold text-primary">KES {lastCompletedOrder?.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                            <p className="text-4xl font-bold text-primary">KES {lastCompletedOrder?.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                             <p className="text-sm text-muted-foreground mt-1">Paid via {lastCompletedOrder?.paymentMethod}</p>
                         </div>
                         {lastCompletedOrder?.paymentMethod === 'CASH' && lastCompletedOrder.changeDue !== undefined && lastCompletedOrder.changeDue >= 0 && (
@@ -563,17 +595,18 @@ export default function POSPage() {
             </Dialog>
 
             <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-                <DialogContent className="max-w-xs p-0 printable-receipt-preview">
-                {orderToPreview && (
-                    <>
-                        <div className="p-4">
-                             <Receipt
+                <DialogContent className="max-w-xs p-0">
+                    <div id="receipt-to-print">
+                        {orderToPreview && (
+                            <Receipt
                                 order={orderToPreview}
                                 cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
                                 storeName={storeSettings?.storeName}
                                 storeAddress={storeSettings?.storeAddress}
                             />
-                        </div>
+                        )}
+                    </div>
+                    {orderToPreview && (
                         <DialogFooter className="p-4 pt-2 border-t no-print">
                             <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
                             <Button onClick={handlePrint}>
@@ -581,8 +614,7 @@ export default function POSPage() {
                                 Print Receipt
                             </Button>
                         </DialogFooter>
-                    </>
-                )}
+                    )}
                 </DialogContent>
             </Dialog>
         </>

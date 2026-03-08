@@ -4,17 +4,12 @@
 import React from 'react';
 import Image from 'next/image';
 import { format } from 'date-fns';
-
-type ReceiptItem = {
-  productName: string;
-  quantity: number;
-  price: number;
-};
+import type { SaleItem } from '@/lib/types';
 
 interface ReceiptProps {
   order: {
     id?: string;
-    items: ReceiptItem[];
+    items: SaleItem[];
     totalPrice: number;
     subtotal: number;
     vat: number;
@@ -29,10 +24,14 @@ interface ReceiptProps {
 }
 
 export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, cashierName, storeName, storeAddress }, ref) => {
+  if (!order) {
+    return <div ref={ref} className="p-4 font-mono text-xs">No order data available.</div>;
+  }
+
   const { id, items, totalPrice, subtotal, vat, paymentMethod, createdAt, amountTendered, changeDue } = order;
 
   return (
-    <div ref={ref} className="bg-white text-black p-4 w-[320px] mx-auto font-mono text-xs">
+    <div ref={ref} className="bg-white text-black p-4 w-[320px] mx-auto font-mono text-xs printable-receipt">
       <div className="text-center space-y-2">
         <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={60} height={60} className="mx-auto" />
         <h2 className="text-base font-bold">{storeName || 'IMS Kenya Flagship'}</h2>
@@ -64,7 +63,7 @@ export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, 
           </tr>
         </thead>
         <tbody>
-          {items.map((item, index) => (
+          {(items || []).map((item, index) => (
             <tr key={index}>
               <td className="text-left py-0.5 align-top">{item.productName}</td>
               <td className="text-center align-top">{item.quantity}</td>
