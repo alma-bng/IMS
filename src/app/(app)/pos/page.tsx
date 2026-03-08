@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
@@ -17,7 +17,6 @@ import { useAuth } from '@/components/app/auth-provider';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
-import { useReactToPrint } from 'react-to-print';
 import { Receipt } from '@/components/app/receipt';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
@@ -62,10 +61,9 @@ export default function POSPage() {
     const { user, profile } = useAuth();
     const firestore = useFirestore();
 
-    const receiptRef = useRef<HTMLDivElement>(null);
-    const handlePrint = useReactToPrint({
-        content: () => receiptRef.current,
-    });
+    const handlePrint = () => {
+        window.print();
+    };
 
     const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
     const { data: allProducts, isLoading: productsLoading } = useCollection<Product>(productsRef);
@@ -521,23 +519,24 @@ export default function POSPage() {
                     </div>
                      <div style={{ display: "none" }}>
                         {lastCompletedOrder && (
-                            <Receipt
-                            ref={receiptRef}
-                            order={{
-                                id: lastCompletedOrder.id,
-                                items: lastCompletedOrder.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
-                                totalPrice: lastCompletedOrder.total,
-                                subtotal: lastCompletedOrder.subtotal,
-                                vat: lastCompletedOrder.vat,
-                                paymentMethod: lastCompletedOrder.paymentMethod,
-                                createdAt: lastCompletedOrder.createdAt,
-                                amountTendered: lastCompletedOrder.amountTendered,
-                                changeDue: lastCompletedOrder.changeDue,
-                            }}
-                            cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                            storeName={storeSettings?.storeName}
-                            storeAddress={storeSettings?.storeAddress}
-                            />
+                            <div className="printable-receipt">
+                                <Receipt
+                                order={{
+                                    id: lastCompletedOrder.id,
+                                    items: lastCompletedOrder.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
+                                    totalPrice: lastCompletedOrder.total,
+                                    subtotal: lastCompletedOrder.subtotal,
+                                    vat: lastCompletedOrder.vat,
+                                    paymentMethod: lastCompletedOrder.paymentMethod,
+                                    createdAt: lastCompletedOrder.createdAt,
+                                    amountTendered: lastCompletedOrder.amountTendered,
+                                    changeDue: lastCompletedOrder.changeDue,
+                                }}
+                                cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                                storeName={storeSettings?.storeName}
+                                storeAddress={storeSettings?.storeAddress}
+                                />
+                            </div>
                         )}
                     </div>
                     <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
