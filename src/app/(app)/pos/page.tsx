@@ -139,17 +139,15 @@ export default function POSPage() {
     const discount = 0; // Simplified for now
     const totalPayable = cartSubtotal + vat - discount;
 
+    const changeDue = (paymentMethod === 'CASH' && Number(amountTendered) > 0) ? Number(amountTendered) - totalPayable : 0;
+
     const finalizeSale = async (method: PaymentMethod, transactionRef?: string) => {
         if (!firestore || !user || cart.length === 0) {
             toast({ variant: "destructive", title: "Cannot process sale", description: "Missing required information." });
             return;
         }
         
-        const changeDue = method === 'CASH' && Number(amountTendered) > 0 ? Number(amountTendered) - totalPayable : undefined;
-        if (changeDue && changeDue < 0) {
-            toast({ variant: "destructive", title: "Insufficient Amount", description: `Amount tendered is less than the total payable.` });
-            return;
-        }
+        const finalChangeDue = method === 'CASH' ? Number(amountTendered) - totalPayable : undefined;
 
         const batch = writeBatch(firestore);
         const saleDocRef = doc(collection(firestore, "sales"));
@@ -189,7 +187,7 @@ export default function POSPage() {
                 paymentMethod: method,
                 createdAt: new Date(),
                 amountTendered: Number(amountTendered) || undefined,
-                changeDue,
+                changeDue: finalChangeDue,
             });
             setIsCheckoutOpen(true);
             setCart([]);
@@ -219,6 +217,19 @@ export default function POSPage() {
             toast({ variant: "destructive", title: "Empty Cart" });
             return;
         }
+
+        if (paymentMethod === 'CASH') {
+            const tendered = Number(amountTendered);
+            if (!tendered || tendered < totalPayable) {
+                toast({ 
+                    variant: "destructive", 
+                    title: "Insufficient Amount Tendered", 
+                    description: `Please enter an amount of at least KES ${totalPayable.toFixed(2)}.`
+                });
+                return;
+            }
+        }
+        
         if (paymentMethod === 'PAYSTACK') {
             if (!process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY === 'pk_test_your_public_key_here') {
                  toast({ variant: "destructive", title: "Paystack Not Configured", description: "Please add your Paystack public key to the .env file." });
@@ -422,6 +433,16 @@ export default function POSPage() {
                                         onChange={(e) => setAmountTendered(e.target.value)}
                                         className="text-lg"
                                     />
+                                    {Number(amountTendered) > 0 && (
+                                        <div className={`mt-4 text-center rounded-lg p-3 ${changeDue < 0 ? 'bg-destructive/10' : 'bg-blue-100 dark:bg-blue-900/50'}`}>
+                                            <p className={`text-sm font-medium ${changeDue < 0 ? 'text-destructive' : 'text-blue-600 dark:text-blue-300'}`}>
+                                                {changeDue < 0 ? 'Amount Remaining' : 'Change Due'}
+                                            </p>
+                                            <p className={`text-2xl font-bold ${changeDue < 0 ? 'text-destructive' : 'text-blue-800 dark:text-blue-200'}`}>
+                                                KES {Math.abs(changeDue).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                            </p>
+                                        </div>
+                                    )}
                                 </CardContent>
                             </Card>
                         )}
@@ -448,6 +469,7 @@ export default function POSPage() {
                     </DialogHeader>
                     <Receipt
                         order={{
+                            id: 'PREVIEW',
                             items: cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
                             totalPrice: totalPayable,
                             subtotal: cartSubtotal,
@@ -455,7 +477,7 @@ export default function POSPage() {
                             paymentMethod: paymentMethod,
                             createdAt: new Date(),
                             amountTendered: Number(amountTendered) || undefined,
-                            changeDue: paymentMethod === 'CASH' && Number(amountTendered) > 0 ? Number(amountTendered) - totalPayable : undefined,
+                            changeDue: paymentMethod === 'CASH' && Number(amountTendered) > totalPayable ? changeDue : undefined,
                         }}
                         cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
                         storeName={storeSettings?.storeName}
@@ -481,7 +503,7 @@ export default function POSPage() {
                             <p className="text-4xl font-bold text-primary">KES {lastCompletedOrder?.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                             <p className="text-sm text-muted-foreground mt-1">Paid via {lastCompletedOrder?.paymentMethod}</p>
                         </div>
-                        {lastCompletedOrder?.paymentMethod === 'CASH' && lastCompletedOrder.changeDue !== undefined && (
+                        {lastCompletedOrder?.paymentMethod === 'CASH' && lastCompletedOrder.changeDue !== undefined && lastCompletedOrder.changeDue >= 0 && (
                             <div className="bg-blue-100 dark:bg-blue-900/50 rounded-lg p-4 text-center">
                                 <p className="text-sm text-blue-600 dark:text-blue-300">CHANGE DUE</p>
                                 <p className="text-3xl font-bold text-blue-800 dark:text-blue-200">
@@ -526,5 +548,7 @@ export default function POSPage() {
         </>
     );
 }
+
+    
 
     

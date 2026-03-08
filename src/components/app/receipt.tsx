@@ -47,7 +47,7 @@ export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, 
         </div>
         <div className="flex justify-between">
           <span>Receipt No:</span>
-          <span>{id || 'PREVIEW'}</span>
+          <span>{id || 'N/A'}</span>
         </div>
         <div className="flex justify-between">
           <span>Cashier:</span>
@@ -99,7 +99,7 @@ export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, 
           <span>Paid via:</span>
           <span>{paymentMethod}</span>
         </div>
-        {paymentMethod === 'CASH' && amountTendered && changeDue !== undefined && (
+        {paymentMethod === 'CASH' && amountTendered && changeDue !== undefined && changeDue >= 0 && (
           <>
             <div className="flex justify-between">
                 <span>Tendered:</span>
@@ -122,3 +122,5 @@ export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, 
 });
 
 Receipt.displayName = "Receipt";
+
+    
