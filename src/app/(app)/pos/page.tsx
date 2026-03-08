@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
@@ -45,6 +45,7 @@ type CompletedOrder = {
 export default function POSPage() {
     const [cart, setCart] = useState<CartItem[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
+    const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [amountTendered, setAmountTendered] = useState('');
     const [activeTab, setActiveTab] = useState('products');
     
@@ -69,14 +70,26 @@ export default function POSPage() {
     const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
     const { data: storeSettings } = useDoc<StoreSettings>(storeSettingsRef);
 
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearchTerm(searchTerm);
+        }, 300);
+
+        return () => {
+            clearTimeout(timer);
+        };
+    }, [searchTerm]);
+
     const filteredProducts = useMemo(() => {
         if (!allProducts) return [];
-        if (!searchTerm) return allProducts;
+        if (!debouncedSearchTerm) return allProducts;
+        const lowercasedTerm = debouncedSearchTerm.toLowerCase();
         return allProducts.filter(p =>
-            p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            p.sku.toLowerCase().includes(searchTerm.toLowerCase())
+            p.name.toLowerCase().includes(lowercasedTerm) ||
+            p.sku.toLowerCase().includes(lowercasedTerm) ||
+            p.category.toLowerCase().includes(lowercasedTerm)
         );
-    }, [allProducts, searchTerm]);
+    }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
         setCart(currentCart => {
@@ -261,21 +274,34 @@ export default function POSPage() {
                                 </div>
                                 <TabsContent value="products" className='m-0'>
                                      <ScrollArea className="h-[calc(70vh-60px)]">
-                                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 p-4">
-                                            {productsLoading && [...Array(10)].map((_, i) => <Card key={i} className="animate-pulse bg-muted h-48" />)}
-                                            {filteredProducts.map(product => (
-                                                <Card key={product.id} onClick={() => addProductToCart(product)} className="cursor-pointer hover:border-primary transition-colors group">
-                                                    <CardContent className="p-2 flex flex-col items-center text-center">
-                                                        <div className="relative w-full h-24 mb-2">
-                                                           <Image src={product.image} alt={product.name} layout="fill" className="object-contain" />
-                                                        </div>
-                                                        <p className="text-xs font-medium leading-tight group-hover:text-primary">{product.name}</p>
-                                                        <p className="text-xs text-muted-foreground">KES {product.price.toFixed(2)}</p>
-                                                        <Badge variant={product.stock > 0 ? 'secondary' : 'destructive'} className='mt-2'>{product.stock > 0 ? `In Stock: ${product.stock}` : 'Out of Stock'}</Badge>
-                                                    </CardContent>
-                                                </Card>
-                                            ))}
-                                        </div>
+                                        {productsLoading ? (
+                                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 p-4">
+                                                {[...Array(10)].map((_, i) => <Card key={i} className="animate-pulse bg-muted h-48" />)}
+                                            </div>
+                                        ) : filteredProducts.length === 0 && debouncedSearchTerm ? (
+                                            <div className="h-[calc(70vh-120px)] flex flex-col items-center justify-center text-center text-muted-foreground p-4">
+                                                <Search className="h-12 w-12 mb-4" />
+                                                <h3 className="text-lg font-semibold">No products found for "{debouncedSearchTerm}"</h3>
+                                                <p className="mt-2 text-sm">
+                                                    Try checking your spelling or using a different term.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 p-4">
+                                                {filteredProducts.map(product => (
+                                                    <Card key={product.id} onClick={() => addProductToCart(product)} className="cursor-pointer hover:border-primary transition-colors group">
+                                                        <CardContent className="p-2 flex flex-col items-center text-center">
+                                                            <div className="relative w-full h-24 mb-2">
+                                                               <Image src={product.image} alt={product.name} layout="fill" className="object-contain" />
+                                                            </div>
+                                                            <p className="text-xs font-medium leading-tight group-hover:text-primary">{product.name}</p>
+                                                            <p className="text-xs text-muted-foreground">KES {product.price.toFixed(2)}</p>
+                                                            <Badge variant={product.stock > 0 ? 'secondary' : 'destructive'} className='mt-2'>{product.stock > 0 ? `In Stock: ${product.stock}` : 'Out of Stock'}</Badge>
+                                                        </CardContent>
+                                                    </Card>
+                                                ))}
+                                            </div>
+                                        )}
                                     </ScrollArea>
                                 </TabsContent>
                                 <TabsContent value="cart" className='m-0'>
@@ -500,7 +526,5 @@ export default function POSPage() {
         </>
     );
 }
-
-    
 
     
