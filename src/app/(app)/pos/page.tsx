@@ -55,15 +55,12 @@ export default function POSPage() {
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
 
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
     const [lastCompletedOrder, setLastCompletedOrder] = useState<CompletedOrder | null>(null);
+    const [isPrinting, setIsPrinting] = useState(false);
+    const [orderToPrint, setOrderToPrint] = useState<CompletedOrder | null>(null);
 
     const { user, profile } = useAuth();
     const firestore = useFirestore();
-
-    const handlePrint = () => {
-        window.print();
-    };
 
     const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
     const { data: allProducts, isLoading: productsLoading } = useCollection<Product>(productsRef);
@@ -80,6 +77,26 @@ export default function POSPage() {
             clearTimeout(timer);
         };
     }, [searchTerm]);
+
+    useEffect(() => {
+        if (isPrinting) {
+            const handleAfterPrint = () => {
+                setIsPrinting(false);
+                setOrderToPrint(null);
+            };
+    
+            window.addEventListener('afterprint', handleAfterPrint);
+            
+            const timer = setTimeout(() => {
+                window.print();
+            }, 100);
+    
+            return () => {
+                clearTimeout(timer);
+                window.removeEventListener('afterprint', handleAfterPrint);
+            };
+        }
+    }, [isPrinting]);
 
     const filteredProducts = useMemo(() => {
         if (!allProducts) return [];
@@ -254,10 +271,57 @@ export default function POSPage() {
         setIsCheckoutOpen(false);
         setLastCompletedOrder(null);
         setActiveTab('products');
-    }
+    };
+
+    const handlePrintPreview = () => {
+        if (cart.length === 0) {
+            toast({ variant: 'destructive', title: 'Cart is empty' });
+            return;
+        }
+        setOrderToPrint({
+            id: 'PREVIEW',
+            cart,
+            total: totalPayable,
+            subtotal: cartSubtotal,
+            vat,
+            paymentMethod,
+            createdAt: new Date(),
+            amountTendered: tenderedAmount ? Number(amountTendered) : undefined,
+            changeDue: tenderedAmount && Number(amountTendered) > totalPayable ? changeDue : undefined,
+        });
+        setIsPrinting(true);
+    };
+
+    const handlePrintFinalReceipt = () => {
+        if (lastCompletedOrder) {
+            setOrderToPrint(lastCompletedOrder);
+            setIsCheckoutOpen(false);
+            setIsPrinting(true);
+        }
+    };
 
     return (
         <>
+            {isPrinting && orderToPrint && (
+                <div className="printable-receipt">
+                    <Receipt
+                        order={{
+                            id: orderToPrint.id,
+                            items: orderToPrint.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
+                            totalPrice: orderToPrint.total,
+                            subtotal: orderToPrint.subtotal,
+                            vat: orderToPrint.vat,
+                            paymentMethod: orderToPrint.paymentMethod,
+                            createdAt: orderToPrint.createdAt,
+                            amountTendered: orderToPrint.amountTendered,
+                            changeDue: orderToPrint.changeDue,
+                        }}
+                        cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                        storeName={storeSettings?.storeName}
+                        storeAddress={storeSettings?.storeAddress}
+                    />
+                </div>
+            )}
             <div className="flex h-full flex-col bg-muted/40">
                 <header className="sticky top-16 lg:top-0 z-10 flex h-auto min-h-16 items-center gap-4 border-b bg-background px-4 sm:px-6 flex-wrap">
                     <div className="relative flex-1">
@@ -469,8 +533,8 @@ export default function POSPage() {
                         )}
 
                          <div className="space-y-2">
-                            <Button variant="ghost" className="w-full justify-center text-muted-foreground" size="lg" onClick={() => setIsPreviewOpen(true)} disabled={cart.length === 0}>
-                                <Printer className="mr-2 h-4 w-4" /> Preview Receipt
+                            <Button variant="ghost" className="w-full justify-center text-muted-foreground" size="lg" onClick={handlePrintPreview} disabled={cart.length === 0}>
+                                <Printer className="mr-2 h-4 w-4" /> Preview & Print
                             </Button>
                             <Button className="w-full" size="lg" onClick={handleCheckout} disabled={cart.length === 0}>
                                 Make Payment
@@ -479,35 +543,6 @@ export default function POSPage() {
                     </div>
                 </main>
             </div>
-
-            <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-                 <DialogContent className="p-0 bg-transparent border-none shadow-none w-auto">
-                    <DialogHeader className="sr-only">
-                        <DialogTitle>Receipt Preview</DialogTitle>
-                        <DialogDescription>
-                            A preview of the customer's receipt before printing.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="printable-receipt">
-                        <Receipt
-                            order={{
-                                id: 'PREVIEW',
-                                items: cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
-                                totalPrice: totalPayable,
-                                subtotal: cartSubtotal,
-                                vat: vat,
-                                paymentMethod: paymentMethod,
-                                createdAt: new Date(),
-                                amountTendered: Number(amountTendered) || undefined,
-                                changeDue: paymentMethod === 'CASH' && Number(amountTendered) > totalPayable ? changeDue : undefined,
-                            }}
-                            cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                            storeName={storeSettings?.storeName}
-                            storeAddress={storeSettings?.storeAddress}
-                        />
-                    </div>
-                </DialogContent>
-            </Dialog>
 
             <Dialog open={isCheckoutOpen} onOpenChange={(open) => { if (!open) handleNewSale() }}>
                 <DialogContent className="sm:max-w-md" onInteractOutside={(e) => e.preventDefault()}>
@@ -535,28 +570,8 @@ export default function POSPage() {
                             </div>
                         )}
                     </div>
-                    {lastCompletedOrder && (
-                        <div className="printable-receipt absolute -left-[9999px]">
-                            <Receipt
-                            order={{
-                                id: lastCompletedOrder.id,
-                                items: lastCompletedOrder.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
-                                totalPrice: lastCompletedOrder.total,
-                                subtotal: lastCompletedOrder.subtotal,
-                                vat: lastCompletedOrder.vat,
-                                paymentMethod: lastCompletedOrder.paymentMethod,
-                                createdAt: lastCompletedOrder.createdAt,
-                                amountTendered: lastCompletedOrder.amountTendered,
-                                changeDue: lastCompletedOrder.changeDue,
-                            }}
-                            cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                            storeName={storeSettings?.storeName}
-                            storeAddress={storeSettings?.storeAddress}
-                            />
-                        </div>
-                    )}
                     <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
-                        <Button variant="outline" onClick={handlePrint}>
+                        <Button variant="outline" onClick={handlePrintFinalReceipt}>
                             <Printer className="mr-2 h-4 w-4" />
                             Print Receipt
                         </Button>
@@ -570,11 +585,3 @@ export default function POSPage() {
         </>
     );
 }
-
-    
-
-    
-
-    
-
-    
