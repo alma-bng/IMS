@@ -93,29 +93,38 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
+        let toastMessage: { variant?: 'destructive', title: string, description?: string } | null = null;
+        let cartUpdated = false;
+        
         if (product.stock < 1) {
-            toast({ variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` });
-            return;
-        }
-
-        const existingItem = cart.find(item => item.product.id === product.id);
-
-        if (existingItem) {
-            if (existingItem.quantity >= product.stock) {
-                toast({ variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` });
-                return;
-            }
-            setCart(currentCart =>
-                currentCart.map(item =>
-                    item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-                )
-            );
+            toastMessage = { variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` };
         } else {
-            setCart(currentCart => [...currentCart, { product, quantity: 1 }]);
+            const existingItem = cart.find(item => item.product.id === product.id);
+            if (existingItem) {
+                if (existingItem.quantity >= product.stock) {
+                    toastMessage = { variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` };
+                } else {
+                    setCart(currentCart =>
+                        currentCart.map(item =>
+                            item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+                        )
+                    );
+                    cartUpdated = true;
+                }
+            } else {
+                setCart(currentCart => [...currentCart, { product, quantity: 1 }]);
+                cartUpdated = true;
+            }
         }
-
-        setSearchTerm('');
-        setActiveTab('cart');
+    
+        if (toastMessage) {
+            toast(toastMessage);
+        }
+        
+        if (cartUpdated) {
+            setSearchTerm('');
+            setActiveTab('cart');
+        }
     };
 
     const updateQuantity = (productId: string, newQuantity: number) => {
@@ -229,7 +238,7 @@ export default function POSPage() {
         setPaymentError(null);
 
         if (paymentMethod === 'CASH') {
-            if (!tenderedAmount || tenderedAmount < totalPayable) {
+             if (!tenderedAmount || tenderedAmount < totalPayable) {
                 setPaymentError(`Amount must be at least KES ${totalPayable.toFixed(2)}.`);
                 return;
             }
@@ -437,18 +446,29 @@ export default function POSPage() {
                                         value={amountTendered}
                                         onChange={(e) => {
                                             setAmountTendered(e.target.value);
-                                            setPaymentError(null);
+                                            if (paymentError) setPaymentError(null);
                                         }}
                                         className={cn("text-lg", paymentError && "border-destructive focus-visible:ring-destructive")}
                                     />
                                     {paymentError && (
                                         <p className="text-sm font-medium text-destructive mt-2">{paymentError}</p>
                                     )}
-                                    {tenderedAmount > 0 && tenderedAmount >= totalPayable && !paymentError && (
-                                        <div className="mt-4 text-center rounded-lg p-3 bg-blue-100 dark:bg-blue-900/50">
-                                            <p className="text-sm font-medium text-blue-600 dark:text-blue-300">Change Due</p>
-                                            <p className="text-2xl font-bold text-blue-800 dark:text-blue-200">
-                                                KES {changeDue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                     {tenderedAmount > 0 && !paymentError && (
+                                        <div className={cn(
+                                            "mt-4 text-center rounded-lg p-3",
+                                            tenderedAmount >= totalPayable ? "bg-blue-100 dark:bg-blue-900/50" : "bg-red-100 dark:bg-red-900/50"
+                                        )}>
+                                            <p className={cn(
+                                                "text-sm font-medium",
+                                                tenderedAmount >= totalPayable ? "text-blue-600 dark:text-blue-300" : "text-red-600 dark:text-red-300"
+                                            )}>
+                                                {tenderedAmount >= totalPayable ? "Change Due" : "Amount Remaining"}
+                                            </p>
+                                            <p className={cn(
+                                                "text-2xl font-bold",
+                                                 tenderedAmount >= totalPayable ? "text-blue-800 dark:text-blue-200" : "text-red-800 dark:text-red-200"
+                                            )}>
+                                                KES {Math.abs(changeDue).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </p>
                                         </div>
                                     )}
@@ -523,7 +543,7 @@ export default function POSPage() {
                             </div>
                         )}
                     </div>
-                     <div style={{ display: "none" }}>
+                     <div className="invisible absolute -z-10 h-0 overflow-hidden">
                         {lastCompletedOrder && (
                             <div className="printable-receipt">
                                 <Receipt
