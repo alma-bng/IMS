@@ -6,22 +6,24 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import type { CartItem, Product } from "@/lib/types";
+import type { CartItem, Product, StoreSettings } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart, Loader2 } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useAuth, useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useAuth, useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
 import { useReactToPrint } from 'react-to-print';
 import { Receipt } from '@/components/app/receipt';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Label } from '@/components/ui/label';
 
 const PaystackIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <path d="M14.9333 4.93333C14.9333 4.65333 14.7467 4.4 14.4667 4.26667L8.26667 0.0666667C8.13333 0 7.86667 0 7.73333 0.0666667L1.53333 4.26667C1.25333 4.4 1.06667 4.65333 1.06667 4.93333V11.0667C1.06667 11.3467 1.25333 11.6 1.53333 11.7333L7.73333 15.9333C7.86667 16 8.13333 16 8.26667 15.9333L14.4667 11.7333C14.7467 11.6 14.9333 11.3467 14.9333 11.0667V4.93333ZM8 10.6667C5.52 10.6667 3.48 8.86667 3.2 6.4H5.2C5.48 7.64 6.61333 8.53333 8 8.53333C9.38667 8.53333 10.52 7.64 10.8 6.4H12.8C12.52 8.86667 10.48 10.6667 8 10.6667Z" fill="currentColor" />
+        <path d="M14.9333 4.93333C14.9333 4.65333 14.7467 4.4 14.4667 4.26667L8.26667 0.0666667C8.13333 0 7.86667 0 7.73333 0.066667L1.53333 4.26667C1.25333 4.4 1.06667 4.65333 1.06667 4.93333V11.0667C1.06667 11.3467 1.25333 11.6 1.53333 11.7333L7.73333 15.9333C7.86667 16 8.13333 16 8.26667 15.9333L14.4667 11.7333C14.7467 11.6 14.9333 11.3467 14.9333 11.0667V4.93333ZM8 10.6667C5.52 10.6667 3.48 8.86667 3.2 6.4H5.2C5.48 7.64 6.61333 8.53333 8 8.53333C9.38667 8.53333 10.52 7.64 10.8 6.4H12.8C12.52 8.86667 10.48 10.6667 8 10.6667Z" fill="currentColor" />
     </svg>
 );
 
@@ -35,12 +37,14 @@ type CompletedOrder = {
     vat: number;
     paymentMethod: PaymentMethod;
     createdAt: Date;
+    amountTendered?: number;
+    changeDue?: number;
 };
 
 export default function POSPage() {
     const [cart, setCart] = useState<CartItem[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
-    const [searchResults, setSearchResults] = useState<Product[]>([]);
+    const [amountTendered, setAmountTendered] = useState('');
     
     const { toast } = useToast();
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
@@ -60,31 +64,37 @@ export default function POSPage() {
     const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
     const { data: allProducts, isLoading: productsLoading } = useCollection<Product>(productsRef);
 
-    const handleSearch = (term: string) => {
-        setSearchTerm(term);
-        if (term.length > 1 && allProducts) {
-            const results = allProducts.filter(p =>
-                p.name.toLowerCase().includes(term.toLowerCase()) ||
-                p.sku.toLowerCase().includes(term.toLowerCase())
-            );
-            setSearchResults(results.slice(0, 5)); // Limit results
-        } else {
-            setSearchResults([]);
-        }
-    };
+    const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
+    const { data: storeSettings } = useDoc<StoreSettings>(storeSettingsRef);
+
+    const filteredProducts = useMemo(() => {
+        if (!allProducts) return [];
+        if (!searchTerm) return allProducts;
+        return allProducts.filter(p =>
+            p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            p.sku.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+    }, [allProducts, searchTerm]);
 
     const addProductToCart = (product: Product) => {
         setCart(currentCart => {
             const existingItem = currentCart.find(item => item.product.id === product.id);
             if (existingItem) {
+                if (existingItem.quantity >= product.stock) {
+                    toast({ variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` });
+                    return currentCart;
+                }
                 return currentCart.map(item =>
                     item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
                 );
             }
+            if (product.stock < 1) {
+                toast({ variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` });
+                return currentCart;
+            }
             return [...currentCart, { product, quantity: 1 }];
         });
         setSearchTerm('');
-        setSearchResults([]);
     };
 
     const updateQuantity = (productId: string, newQuantity: number) => {
@@ -103,7 +113,10 @@ export default function POSPage() {
         }
     };
 
-    const clearCart = () => setCart([]);
+    const clearCart = () => {
+        setCart([]);
+        setAmountTendered('');
+    };
 
     const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
     const vat = cartSubtotal * 0.16;
@@ -115,10 +128,15 @@ export default function POSPage() {
             toast({ variant: "destructive", title: "Cannot process sale", description: "Missing required information." });
             return;
         }
+        
+        const changeDue = method === 'CASH' && Number(amountTendered) > 0 ? Number(amountTendered) - totalPayable : undefined;
+        if (changeDue && changeDue < 0) {
+            toast({ variant: "destructive", title: "Insufficient Amount", description: `Amount tendered is less than the total payable.` });
+            return;
+        }
 
         const batch = writeBatch(firestore);
-        const salesCollectionRef = collection(firestore, "sales");
-        const saleDocRef = doc(salesCollectionRef);
+        const saleDocRef = doc(collection(firestore, "sales"));
 
         const saleData = {
             id: saleDocRef.id,
@@ -141,9 +159,7 @@ export default function POSPage() {
 
         for (const item of cart) {
             const productRef = doc(firestore, "products", item.product.id);
-            batch.update(productRef, {
-                stock: increment(-item.quantity)
-            });
+            batch.update(productRef, { stock: increment(-item.quantity) });
         }
 
         try {
@@ -156,9 +172,12 @@ export default function POSPage() {
                 vat: vat,
                 paymentMethod: method,
                 createdAt: new Date(),
+                amountTendered: Number(amountTendered) || undefined,
+                changeDue,
             });
             setIsCheckoutOpen(true);
             setCart([]);
+            setAmountTendered('');
         } catch (error) {
             console.error("Error committing sale:", error);
             toast({
@@ -211,26 +230,11 @@ export default function POSPage() {
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                         <Input
                             type="search"
-                            placeholder="Search or scan products to add to cart..."
+                            placeholder="Search or scan products..."
                             className="w-full rounded-lg bg-muted pl-8 md:w-full"
                             value={searchTerm}
-                            onChange={(e) => handleSearch(e.target.value)}
+                            onChange={(e) => setSearchTerm(e.target.value)}
                         />
-                        {searchResults.length > 0 && (
-                            <Card className="absolute top-full mt-1 w-full z-20">
-                                <CardContent className="p-2">
-                                    {searchResults.map(p => (
-                                        <div key={p.id} onClick={() => addProductToCart(p)} className="p-2 hover:bg-muted rounded-md cursor-pointer flex items-center gap-2">
-                                            <Image src={p.image} alt={p.name} width={32} height={32} className="rounded-sm" />
-                                            <div>
-                                                <p className="font-medium text-sm">{p.name}</p>
-                                                <p className="text-xs text-muted-foreground">KES {p.price.toFixed(2)}</p>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </CardContent>
-                            </Card>
-                        )}
                     </div>
                     <Button variant="outline" size="lg" className="h-10 gap-2">
                         <ScanLine className="h-4 w-4" />
@@ -239,33 +243,35 @@ export default function POSPage() {
                 </header>
 
                 <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-4 md:gap-8 lg:flex-row">
-                    <div className="flex-1">
-                        <Card>
+                    <div className="flex-1 lg:grid lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+                         <Card className="lg:col-span-2 xl:col-span-3">
                             <CardHeader>
                                 <div className='flex justify-between items-center'>
                                     <CardTitle className="flex items-center gap-2">
-                                        Order Details
+                                        {cart.length > 0 ? "Order Details" : "Product Catalog"}
                                     </CardTitle>
-                                    <Button variant="link" className='text-destructive' onClick={clearCart} disabled={cart.length === 0}>
-                                        <X className='w-4 h-4 mr-1' /> Clear All
-                                    </Button>
+                                    {cart.length > 0 && 
+                                        <Button variant="link" className='text-destructive' onClick={clearCart}>
+                                            <X className='w-4 h-4 mr-1' /> Clear All
+                                        </Button>
+                                    }
                                 </div>
                             </CardHeader>
                             <CardContent className="p-0">
-                                <div className="overflow-x-auto">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead className='w-[60%]'>PRODUCT</TableHead>
-                                                <TableHead>PRICE</TableHead>
-                                                <TableHead>QUANTITY</TableHead>
-                                                <TableHead>SUBTOTAL</TableHead>
-                                                <TableHead className='text-right'>ACTION</TableHead>
-                                            </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {cart.length > 0 ? (
-                                                cart.map(item => (
+                                {cart.length > 0 ? (
+                                    <div className="overflow-x-auto">
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead className='w-[60%]'>PRODUCT</TableHead>
+                                                    <TableHead>PRICE</TableHead>
+                                                    <TableHead>QUANTITY</TableHead>
+                                                    <TableHead>SUBTOTAL</TableHead>
+                                                    <TableHead className='text-right'>ACTION</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {cart.map(item => (
                                                     <TableRow key={item.product.id}>
                                                         <TableCell>
                                                             <div className="flex items-center gap-3">
@@ -295,23 +301,29 @@ export default function POSPage() {
                                                             </Button>
                                                         </TableCell>
                                                     </TableRow>
-                                                ))
-                                            ) : (
-                                                <TableRow>
-                                                    <TableCell colSpan={5} className="h-96 text-center">
-                                                        <div className="flex flex-col items-center justify-center h-full gap-4 text-muted-foreground">
-                                                            <ShoppingCart className="h-16 w-16" />
-                                                            <div className='space-y-1'>
-                                                                <h3 className="text-xl font-semibold">Cart is empty</h3>
-                                                                <p className="text-sm">Scan a barcode or search to add items.</p>
-                                                            </div>
+                                                ))}
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                ) : (
+                                    <ScrollArea className="h-[70vh]">
+                                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 p-4">
+                                            {productsLoading && [...Array(10)].map((_, i) => <Card key={i} className="animate-pulse bg-muted h-48" />)}
+                                            {filteredProducts.map(product => (
+                                                <Card key={product.id} onClick={() => addProductToCart(product)} className="cursor-pointer hover:border-primary transition-colors group">
+                                                    <CardContent className="p-2 flex flex-col items-center text-center">
+                                                        <div className="relative w-full h-24 mb-2">
+                                                           <Image src={product.image} alt={product.name} layout="fill" className="object-contain" />
                                                         </div>
-                                                    </TableCell>
-                                                </TableRow>
-                                            )}
-                                        </TableBody>
-                                    </Table>
-                                </div>
+                                                        <p className="text-xs font-medium leading-tight group-hover:text-primary">{product.name}</p>
+                                                        <p className="text-xs text-muted-foreground">KES {product.price.toFixed(2)}</p>
+                                                        <Badge variant={product.stock > 0 ? 'secondary' : 'destructive'} className='mt-2'>{product.stock > 0 ? `In Stock: ${product.stock}` : 'Out of Stock'}</Badge>
+                                                    </CardContent>
+                                                </Card>
+                                            ))}
+                                        </div>
+                                    </ScrollArea>
+                                )}
                             </CardContent>
                         </Card>
                     </div>
@@ -352,6 +364,26 @@ export default function POSPage() {
                                 <Button variant={paymentMethod === 'PAYSTACK' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('PAYSTACK')}> <PaystackIcon className="h-6 w-6" />PAYSTACK</Button>
                             </CardContent>
                         </Card>
+
+                        {paymentMethod === 'CASH' && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Cash Payment</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <Label htmlFor="amount-tendered">Amount Tendered (KES)</Label>
+                                    <Input 
+                                        id="amount-tendered" 
+                                        type="number" 
+                                        placeholder="e.g., 5000" 
+                                        value={amountTendered}
+                                        onChange={(e) => setAmountTendered(e.target.value)}
+                                        className="text-lg"
+                                    />
+                                </CardContent>
+                            </Card>
+                        )}
+
                          <div className="space-y-2">
                             <Button variant="ghost" className="w-full justify-center text-muted-foreground" size="lg" onClick={() => setIsPreviewOpen(true)} disabled={cart.length === 0}>
                                 <Printer className="mr-2 h-4 w-4" /> Preview Receipt
@@ -380,8 +412,12 @@ export default function POSPage() {
                             vat: vat,
                             paymentMethod: paymentMethod,
                             createdAt: new Date(),
+                            amountTendered: Number(amountTendered) || undefined,
+                            changeDue: paymentMethod === 'CASH' && Number(amountTendered) > 0 ? Number(amountTendered) - totalPayable : undefined,
                         }}
                         cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                        storeName={storeSettings?.storeName}
+                        storeAddress={storeSettings?.storeAddress}
                     />
                 </DialogContent>
             </Dialog>
@@ -403,6 +439,14 @@ export default function POSPage() {
                             <p className="text-4xl font-bold text-primary">KES {lastCompletedOrder?.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
                             <p className="text-sm text-muted-foreground mt-1">Paid via {lastCompletedOrder?.paymentMethod}</p>
                         </div>
+                        {lastCompletedOrder?.paymentMethod === 'CASH' && lastCompletedOrder.changeDue !== undefined && (
+                            <div className="bg-blue-100 dark:bg-blue-900/50 rounded-lg p-4 text-center">
+                                <p className="text-sm text-blue-600 dark:text-blue-300">CHANGE DUE</p>
+                                <p className="text-3xl font-bold text-blue-800 dark:text-blue-200">
+                                    KES {lastCompletedOrder.changeDue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </p>
+                            </div>
+                        )}
                     </div>
                      <div style={{ display: "none" }}>
                         {lastCompletedOrder && (
@@ -416,8 +460,12 @@ export default function POSPage() {
                                 vat: lastCompletedOrder.vat,
                                 paymentMethod: lastCompletedOrder.paymentMethod,
                                 createdAt: lastCompletedOrder.createdAt,
+                                amountTendered: lastCompletedOrder.amountTendered,
+                                changeDue: lastCompletedOrder.changeDue,
                             }}
                             cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                            storeName={storeSettings?.storeName}
+                            storeAddress={storeSettings?.storeAddress}
                             />
                         )}
                     </div>

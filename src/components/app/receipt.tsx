@@ -1,3 +1,4 @@
+
 'use client';
 
 import React from 'react';
@@ -19,19 +20,23 @@ interface ReceiptProps {
     vat: number;
     paymentMethod: string;
     createdAt?: any;
+    amountTendered?: number;
+    changeDue?: number;
   };
   cashierName?: string;
+  storeName?: string;
+  storeAddress?: string;
 }
 
-export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, cashierName }, ref) => {
-  const { id, items, totalPrice, subtotal, vat, paymentMethod, createdAt } = order;
+export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, cashierName, storeName, storeAddress }, ref) => {
+  const { id, items, totalPrice, subtotal, vat, paymentMethod, createdAt, amountTendered, changeDue } = order;
 
   return (
     <div ref={ref} className="bg-white text-black p-4 w-[320px] mx-auto font-mono text-xs">
       <div className="text-center space-y-2">
         <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={60} height={60} className="mx-auto" />
-        <h2 className="text-base font-bold">IMS Kenya Flagship</h2>
-        <p>123 Biashara St, Nairobi</p>
+        <h2 className="text-base font-bold">{storeName || 'IMS Kenya Flagship'}</h2>
+        <p>{storeAddress || '123 Biashara St, Nairobi'}</p>
         <p>Tel: +254 700 123 456</p>
       </div>
       
@@ -88,10 +93,28 @@ export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, 
       </div>
 
       <div className="border-t border-dashed border-black my-2"></div>
+      
+      <div className="space-y-1">
+        <div className="flex justify-between">
+          <span>Paid via:</span>
+          <span>{paymentMethod}</span>
+        </div>
+        {paymentMethod === 'CASH' && amountTendered && changeDue !== undefined && (
+          <>
+            <div className="flex justify-between">
+                <span>Tendered:</span>
+                <span>KES {amountTendered.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between font-bold">
+                <span>Change:</span>
+                <span>KES {changeDue.toFixed(2)}</span>
+            </div>
+          </>
+        )}
+      </div>
 
-      <div className="text-center space-y-1">
-        <p>Paid via: {paymentMethod}</p>
-        <p className="font-bold pt-2">Thank You for Shopping With Us!</p>
+      <div className="text-center space-y-1 pt-4">
+        <p className="font-bold">Thank You for Shopping With Us!</p>
         <p>Goods once sold are not returnable.</p>
       </div>
     </div>
