@@ -12,7 +12,8 @@ import { Separator } from '@/components/ui/separator';
 import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useAuth, useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
+import { useAuth } from '@/components/app/auth-provider';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
@@ -554,6 +555,8 @@ export default function POSPage() {
         </>
     );
 }
+
+    
 
     
 
