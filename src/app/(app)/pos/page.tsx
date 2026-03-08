@@ -93,38 +93,30 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
-        let toastMessage: { variant?: 'destructive', title: string, description?: string } | null = null;
-        let cartUpdated = false;
-        
         if (product.stock < 1) {
-            toastMessage = { variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` };
-        } else {
-            const existingItem = cart.find(item => item.product.id === product.id);
-            if (existingItem) {
-                if (existingItem.quantity >= product.stock) {
-                    toastMessage = { variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` };
-                } else {
-                    setCart(currentCart =>
-                        currentCart.map(item =>
-                            item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-                        )
-                    );
-                    cartUpdated = true;
-                }
-            } else {
-                setCart(currentCart => [...currentCart, { product, quantity: 1 }]);
-                cartUpdated = true;
-            }
+            toast({ variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` });
+            return;
         }
     
-        if (toastMessage) {
-            toast(toastMessage);
+        const existingItem = cart.find(item => item.product.id === product.id);
+    
+        if (existingItem && existingItem.quantity >= product.stock) {
+            toast({ variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` });
+            return;
+        }
+    
+        if (existingItem) {
+            setCart(currentCart =>
+                currentCart.map(item =>
+                    item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+                )
+            );
+        } else {
+            setCart(currentCart => [...currentCart, { product, quantity: 1 }]);
         }
         
-        if (cartUpdated) {
-            setSearchTerm('');
-            setActiveTab('cart');
-        }
+        setSearchTerm('');
+        setActiveTab('cart');
     };
 
     const updateQuantity = (productId: string, newQuantity: number) => {
@@ -543,28 +535,26 @@ export default function POSPage() {
                             </div>
                         )}
                     </div>
-                     <div className="invisible absolute -z-10 h-0 overflow-hidden">
-                        {lastCompletedOrder && (
-                            <div className="printable-receipt">
-                                <Receipt
-                                order={{
-                                    id: lastCompletedOrder.id,
-                                    items: lastCompletedOrder.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
-                                    totalPrice: lastCompletedOrder.total,
-                                    subtotal: lastCompletedOrder.subtotal,
-                                    vat: lastCompletedOrder.vat,
-                                    paymentMethod: lastCompletedOrder.paymentMethod,
-                                    createdAt: lastCompletedOrder.createdAt,
-                                    amountTendered: lastCompletedOrder.amountTendered,
-                                    changeDue: lastCompletedOrder.changeDue,
-                                }}
-                                cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                                storeName={storeSettings?.storeName}
-                                storeAddress={storeSettings?.storeAddress}
-                                />
-                            </div>
-                        )}
-                    </div>
+                    {lastCompletedOrder && (
+                        <div className="printable-receipt absolute -left-[9999px]">
+                            <Receipt
+                            order={{
+                                id: lastCompletedOrder.id,
+                                items: lastCompletedOrder.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
+                                totalPrice: lastCompletedOrder.total,
+                                subtotal: lastCompletedOrder.subtotal,
+                                vat: lastCompletedOrder.vat,
+                                paymentMethod: lastCompletedOrder.paymentMethod,
+                                createdAt: lastCompletedOrder.createdAt,
+                                amountTendered: lastCompletedOrder.amountTendered,
+                                changeDue: lastCompletedOrder.changeDue,
+                            }}
+                            cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                            storeName={storeSettings?.storeName}
+                            storeAddress={storeSettings?.storeAddress}
+                            />
+                        </div>
+                    )}
                     <DialogFooter className="grid grid-cols-2 gap-2 sm:grid-cols-2">
                         <Button variant="outline" onClick={handlePrint}>
                             <Printer className="mr-2 h-4 w-4" />
