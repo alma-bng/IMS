@@ -28,11 +28,11 @@ interface ReceiptProps {
   storeAddress?: string;
 }
 
-export const Receipt = ({ order, cashierName, storeName, storeAddress }: ReceiptProps) => {
+export const Receipt = React.forwardRef<HTMLDivElement, ReceiptProps>(({ order, cashierName, storeName, storeAddress }, ref) => {
   const { id, items, totalPrice, subtotal, vat, paymentMethod, createdAt, amountTendered, changeDue } = order;
 
   return (
-    <div className="bg-white text-black p-4 w-[320px] mx-auto font-mono text-xs">
+    <div ref={ref} className="bg-white text-black p-4 w-[320px] mx-auto font-mono text-xs">
       <div className="text-center space-y-2">
         <Image src="/assets/IMS_LOGO.png" alt="IMS Logo" width={60} height={60} className="mx-auto" />
         <h2 className="text-base font-bold">{storeName || 'IMS Kenya Flagship'}</h2>
@@ -119,4 +119,5 @@ export const Receipt = ({ order, cashierName, storeName, storeAddress }: Receipt
       </div>
     </div>
   );
-};
+});
+Receipt.displayName = 'Receipt';

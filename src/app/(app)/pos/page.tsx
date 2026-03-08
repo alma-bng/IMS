@@ -93,23 +93,27 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
-        setCart(currentCart => {
-            const existingItem = currentCart.find(item => item.product.id === product.id);
-            if (existingItem) {
-                if (existingItem.quantity >= product.stock) {
-                    toast({ variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` });
-                    return currentCart;
-                }
-                return currentCart.map(item =>
+        if (product.stock < 1) {
+            toast({ variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` });
+            return;
+        }
+
+        const existingItem = cart.find(item => item.product.id === product.id);
+
+        if (existingItem) {
+            if (existingItem.quantity >= product.stock) {
+                toast({ variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` });
+                return;
+            }
+            setCart(currentCart =>
+                currentCart.map(item =>
                     item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-                );
-            }
-            if (product.stock < 1) {
-                toast({ variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` });
-                return currentCart;
-            }
-            return [...currentCart, { product, quantity: 1 }];
-        });
+                )
+            );
+        } else {
+            setCart(currentCart => [...currentCart, { product, quantity: 1 }]);
+        }
+
         setSearchTerm('');
         setActiveTab('cart');
     };
@@ -472,22 +476,24 @@ export default function POSPage() {
                             A preview of the customer's receipt before printing.
                         </DialogDescription>
                     </DialogHeader>
-                    <Receipt
-                        order={{
-                            id: 'PREVIEW',
-                            items: cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
-                            totalPrice: totalPayable,
-                            subtotal: cartSubtotal,
-                            vat: vat,
-                            paymentMethod: paymentMethod,
-                            createdAt: new Date(),
-                            amountTendered: Number(amountTendered) || undefined,
-                            changeDue: paymentMethod === 'CASH' && Number(amountTendered) > totalPayable ? changeDue : undefined,
-                        }}
-                        cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                        storeName={storeSettings?.storeName}
-                        storeAddress={storeSettings?.storeAddress}
-                    />
+                    <div className="printable-receipt">
+                        <Receipt
+                            order={{
+                                id: 'PREVIEW',
+                                items: cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
+                                totalPrice: totalPayable,
+                                subtotal: cartSubtotal,
+                                vat: vat,
+                                paymentMethod: paymentMethod,
+                                createdAt: new Date(),
+                                amountTendered: Number(amountTendered) || undefined,
+                                changeDue: paymentMethod === 'CASH' && Number(amountTendered) > totalPayable ? changeDue : undefined,
+                            }}
+                            cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                            storeName={storeSettings?.storeName}
+                            storeAddress={storeSettings?.storeAddress}
+                        />
+                    </div>
                 </DialogContent>
             </Dialog>
 
