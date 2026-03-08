@@ -21,6 +21,7 @@ import { Receipt } from '@/components/app/receipt';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
 const PaystackIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
@@ -48,6 +49,7 @@ export default function POSPage() {
     const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
     const [amountTendered, setAmountTendered] = useState('');
     const [activeTab, setActiveTab] = useState('products');
+    const [paymentError, setPaymentError] = useState<string | null>(null);
     
     const { toast } = useToast();
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('CASH');
@@ -132,6 +134,7 @@ export default function POSPage() {
     const clearCart = () => {
         setCart([]);
         setAmountTendered('');
+        setPaymentError(null);
     };
 
     const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
@@ -139,7 +142,8 @@ export default function POSPage() {
     const discount = 0; // Simplified for now
     const totalPayable = cartSubtotal + vat - discount;
 
-    const changeDue = (paymentMethod === 'CASH' && Number(amountTendered) > 0) ? Number(amountTendered) - totalPayable : 0;
+    const tenderedAmount = Number(amountTendered);
+    const changeDue = tenderedAmount > 0 ? tenderedAmount - totalPayable : 0;
 
     const finalizeSale = async (method: PaymentMethod, transactionRef?: string) => {
         if (!firestore || !user || cart.length === 0) {
@@ -147,7 +151,7 @@ export default function POSPage() {
             return;
         }
         
-        const finalChangeDue = method === 'CASH' ? Number(amountTendered) - totalPayable : undefined;
+        const finalChangeDue = method === 'CASH' ? tenderedAmount - totalPayable : undefined;
 
         const batch = writeBatch(firestore);
         const saleDocRef = doc(collection(firestore, "sales"));
@@ -186,12 +190,13 @@ export default function POSPage() {
                 vat: vat,
                 paymentMethod: method,
                 createdAt: new Date(),
-                amountTendered: Number(amountTendered) || undefined,
+                amountTendered: tenderedAmount || undefined,
                 changeDue: finalChangeDue,
             });
             setIsCheckoutOpen(true);
             setCart([]);
             setAmountTendered('');
+            setPaymentError(null);
         } catch (error) {
             console.error("Error committing sale:", error);
             toast({
@@ -218,14 +223,11 @@ export default function POSPage() {
             return;
         }
 
+        setPaymentError(null);
+
         if (paymentMethod === 'CASH') {
-            const tendered = Number(amountTendered);
-            if (!tendered || tendered < totalPayable) {
-                toast({ 
-                    variant: "destructive", 
-                    title: "Insufficient Amount Tendered", 
-                    description: `Please enter an amount of at least KES ${totalPayable.toFixed(2)}.`
-                });
+            if (!tenderedAmount || tenderedAmount < totalPayable) {
+                setPaymentError(`Amount must be at least KES ${totalPayable.toFixed(2)}.`);
                 return;
             }
         }
@@ -430,16 +432,20 @@ export default function POSPage() {
                                         type="number" 
                                         placeholder="e.g., 5000" 
                                         value={amountTendered}
-                                        onChange={(e) => setAmountTendered(e.target.value)}
-                                        className="text-lg"
+                                        onChange={(e) => {
+                                            setAmountTendered(e.target.value);
+                                            setPaymentError(null);
+                                        }}
+                                        className={cn("text-lg", paymentError && "border-destructive focus-visible:ring-destructive")}
                                     />
-                                    {Number(amountTendered) > 0 && (
-                                        <div className={`mt-4 text-center rounded-lg p-3 ${changeDue < 0 ? 'bg-destructive/10' : 'bg-blue-100 dark:bg-blue-900/50'}`}>
-                                            <p className={`text-sm font-medium ${changeDue < 0 ? 'text-destructive' : 'text-blue-600 dark:text-blue-300'}`}>
-                                                {changeDue < 0 ? 'Amount Remaining' : 'Change Due'}
-                                            </p>
-                                            <p className={`text-2xl font-bold ${changeDue < 0 ? 'text-destructive' : 'text-blue-800 dark:text-blue-200'}`}>
-                                                KES {Math.abs(changeDue).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                    {paymentError && (
+                                        <p className="text-sm font-medium text-destructive mt-2">{paymentError}</p>
+                                    )}
+                                    {tenderedAmount > 0 && tenderedAmount >= totalPayable && !paymentError && (
+                                        <div className="mt-4 text-center rounded-lg p-3 bg-blue-100 dark:bg-blue-900/50">
+                                            <p className="text-sm font-medium text-blue-600 dark:text-blue-300">Change Due</p>
+                                            <p className="text-2xl font-bold text-blue-800 dark:text-blue-200">
+                                                KES {changeDue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </p>
                                         </div>
                                     )}
@@ -548,6 +554,8 @@ export default function POSPage() {
         </>
     );
 }
+
+    
 
     
 
