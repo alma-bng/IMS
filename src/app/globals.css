@@ -89,16 +89,20 @@ body {
 }
 
 @media print {
-  body > *:not(.printable-receipt) {
-    display: none !important;
+  body.printing-active {
+    visibility: hidden;
   }
-
-  .printable-receipt {
-    display: block !important;
+  body.printing-active .printable-receipt-preview,
+  body.printing-active .printable-receipt-preview * {
+    visibility: visible;
+  }
+  body.printing-active .printable-receipt-preview {
     position: absolute;
-    top: 0;
     left: 0;
+    top: 0;
     width: 100%;
-    height: auto;
+  }
+  .no-print {
+    display: none !important;
   }
 }

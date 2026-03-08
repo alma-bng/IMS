@@ -56,8 +56,9 @@ export default function POSPage() {
 
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
     const [lastCompletedOrder, setLastCompletedOrder] = useState<CompletedOrder | null>(null);
-    const [isPrinting, setIsPrinting] = useState(false);
-    const [orderToPrint, setOrderToPrint] = useState<CompletedOrder | null>(null);
+    
+    const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+    const [orderToPreview, setOrderToPreview] = useState<CompletedOrder | null>(null);
 
     const { user, profile } = useAuthContext();
     const firestore = useFirestore();
@@ -69,39 +70,14 @@ export default function POSPage() {
     const { data: storeSettings } = useDoc<StoreSettings>(storeSettingsRef);
 
     useEffect(() => {
-        const timer = setTimeout(() => {
+        const handler = setTimeout(() => {
             setDebouncedSearchTerm(searchTerm);
         }, 300);
 
         return () => {
-            clearTimeout(timer);
+            clearTimeout(handler);
         };
     }, [searchTerm]);
-
-    const printOrder = (order: CompletedOrder) => {
-        setOrderToPrint(order);
-        setIsPrinting(true);
-    };
-    
-    useEffect(() => {
-        if (isPrinting) {
-            const handleAfterPrint = () => {
-                setIsPrinting(false);
-                setOrderToPrint(null);
-                window.removeEventListener('afterprint', handleAfterPrint);
-            };
-            window.addEventListener('afterprint', handleAfterPrint);
-            
-            const timer = setTimeout(() => {
-                window.print();
-            }, 100);
-    
-            return () => {
-                clearTimeout(timer);
-                window.removeEventListener('afterprint', handleAfterPrint);
-            };
-        }
-    }, [isPrinting]);
 
     const filteredProducts = useMemo(() => {
         if (!allProducts) return [];
@@ -115,28 +91,35 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
-        if (product.stock < 1) {
-            toast({ variant: 'destructive', title: 'Out of stock', description: `${product.name} is currently out of stock.` });
+        if (product.stock <= 0) {
+            toast({
+                variant: "destructive",
+                title: "Out of Stock",
+                description: `${product.name} is currently out of stock.`,
+            });
             return;
         }
-    
+
         const existingItem = cart.find(item => item.product.id === product.id);
-    
         if (existingItem && existingItem.quantity >= product.stock) {
-            toast({ variant: 'destructive', title: 'Stock limit reached', description: `You cannot add more of ${product.name}.` });
+            toast({
+                variant: "destructive",
+                title: "Stock Limit Reached",
+                description: `You cannot add more of ${product.name}. All ${product.stock} units are in the cart.`,
+            });
             return;
         }
-    
-        if (existingItem) {
-            setCart(currentCart =>
-                currentCart.map(item =>
-                    item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
-                )
-            );
-        } else {
-            setCart(currentCart => [...currentCart, { product, quantity: 1 }]);
-        }
-        
+
+        setCart(currentCart => {
+            if (existingItem) {
+                return currentCart.map(item =>
+                    item.product.id === product.id
+                        ? { ...item, quantity: item.quantity + 1 }
+                        : item
+                );
+            }
+            return [...currentCart, { product, quantity: 1 }];
+        });
         setSearchTerm('');
         setActiveTab('cart');
     };
@@ -294,39 +277,31 @@ export default function POSPage() {
             amountTendered: tenderedAmount ? Number(amountTendered) : undefined,
             changeDue: tenderedAmount && Number(amountTendered) > totalPayable ? changeDue : undefined,
         };
-        printOrder(order);
+        setOrderToPreview(order);
+        setIsPreviewOpen(true);
     };
 
     const handlePrintFinalReceipt = () => {
         if (lastCompletedOrder) {
             setIsCheckoutOpen(false);
-            printOrder(lastCompletedOrder);
+            setOrderToPreview(lastCompletedOrder);
+            setIsPreviewOpen(true);
         }
+    };
+
+    const handlePrint = () => {
+        const handleAfterPrint = () => {
+            document.body.classList.remove('printing-active');
+            window.removeEventListener('afterprint', handleAfterPrint);
+        };
+        window.addEventListener('afterprint', handleAfterPrint);
+        document.body.classList.add('printing-active');
+        window.print();
     };
 
     return (
         <>
-            {isPrinting && orderToPrint && (
-                <div className="printable-receipt">
-                    <Receipt
-                        order={{
-                            id: orderToPrint.id,
-                            items: orderToPrint.cart.map(item => ({ productName: item.product.name, quantity: item.quantity, price: item.product.price })),
-                            totalPrice: orderToPrint.total,
-                            subtotal: orderToPrint.subtotal,
-                            vat: orderToPrint.vat,
-                            paymentMethod: orderToPrint.paymentMethod,
-                            createdAt: orderToPrint.createdAt,
-                            amountTendered: orderToPrint.amountTendered,
-                            changeDue: orderToPrint.changeDue,
-                        }}
-                        cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                        storeName={storeSettings?.storeName}
-                        storeAddress={storeSettings?.storeAddress}
-                    />
-                </div>
-            )}
-            <div className="flex h-full flex-col bg-muted/40">
+            <div id="main-pos-content" className="flex h-full flex-col bg-muted/40">
                 <header className="sticky top-16 lg:top-0 z-10 flex h-auto min-h-16 items-center gap-4 border-b bg-background px-4 sm:px-6 flex-wrap">
                     <div className="relative flex-1">
                         <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -584,6 +559,30 @@ export default function POSPage() {
                             New Sale
                         </Button>
                     </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+                <DialogContent className="max-w-xs p-0 printable-receipt-preview">
+                {orderToPreview && (
+                    <>
+                        <div className="p-4">
+                             <Receipt
+                                order={orderToPreview}
+                                cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                                storeName={storeSettings?.storeName}
+                                storeAddress={storeSettings?.storeAddress}
+                            />
+                        </div>
+                        <DialogFooter className="p-4 pt-2 border-t no-print">
+                            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
+                            <Button onClick={handlePrint}>
+                                <Printer className="mr-2 h-4 w-4" />
+                                Print Receipt
+                            </Button>
+                        </DialogFooter>
+                    </>
+                )}
                 </DialogContent>
             </Dialog>
         </>
