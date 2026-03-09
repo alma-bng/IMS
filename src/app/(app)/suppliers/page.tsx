@@ -1,6 +1,5 @@
-
 'use client';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 import { collection, doc, serverTimestamp, orderBy, query } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -94,12 +93,23 @@ export default function SuppliersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
 
   const suppliersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'suppliers'), orderBy('createdAt', 'desc')) : null, [firestore]);
   const { data: suppliers, isLoading: suppliersLoading } = useCollection<Supplier>(suppliersRef);
     
   const purchaseOrdersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'purchaseOrders'), orderBy('createdAt', 'desc')) : null, [firestore]);
   const { data: purchaseOrders, isLoading: poLoading } = useCollection<PurchaseOrder>(purchaseOrdersRef);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+        setDebouncedSearchTerm(searchTerm);
+    }, 300);
+
+    return () => {
+        clearTimeout(handler);
+    };
+  }, [searchTerm]);
 
   const handleOpenDialog = (supplier?: Supplier) => {
     setEditingSupplier(supplier || null);
@@ -155,11 +165,12 @@ export default function SuppliersPage() {
   };
   
   const filteredSuppliers = useMemo(() => {
-    return suppliers?.filter(s =>
-        s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        s.category.toLowerCase().includes(searchTerm.toLowerCase())
-    ) || [];
-  }, [suppliers, searchTerm]);
+    if (!suppliers) return [];
+    return suppliers.filter(s =>
+        s.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        s.category.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
+    );
+  }, [suppliers, debouncedSearchTerm]);
 
   const pendingOrdersCount = useMemo(() => {
     return purchaseOrders?.filter(po => po.status === 'Pending').length || 0;

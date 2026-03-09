@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +23,7 @@ export default function InventoryPage() {
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
 
   const productsRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -38,6 +39,16 @@ export default function InventoryPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
+    }, 300);
+
+    return () => {
+      clearTimeout(handler);
+    };
+  }, [searchTerm]);
 
   const handleOpenDialog = (product?: Product) => {
     if (product) {
@@ -174,13 +185,13 @@ export default function InventoryPage() {
       (statusFilter.includes('out_of_stock') && p.stock === 0) ||
       (statusFilter.includes('low_stock') && p.stock > 0 && p.stock < 10);
 
-    const searchMatch = searchTerm ?
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchTerm.toLowerCase()) : true;
+    const searchMatch = debouncedSearchTerm ?
+      p.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+      p.sku.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+      p.category.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) : true;
       
     return categoryMatch && statusMatch && searchMatch;
-  }) || [], [products, categoryFilter, statusFilter, searchTerm]);
+  }) || [], [products, categoryFilter, statusFilter, debouncedSearchTerm]);
 
   const toggleFilter = (filterType: 'category' | 'status', value: string) => {
     const setter = filterType === 'category' ? setCategoryFilter : setStatusFilter;
