@@ -150,7 +150,7 @@ export default function InventoryPage() {
           id: toastId,
           variant: 'destructive',
           title: "Upload Failed",
-          description: `Image could not be uploaded: ${error.code}`
+          description: "Image could not be uploaded for some reason."
         });
       },
       async () => { // Completion observer
@@ -163,7 +163,7 @@ export default function InventoryPage() {
             id: toastId,
             variant: 'destructive',
             title: "Upload Failed",
-            description: `Could not get image URL: ${error.code}`
+            description: "Image could not be uploaded for some reason."
           });
         }
       }
@@ -177,21 +177,24 @@ export default function InventoryPage() {
     toast({ title: "Product Deleted", description: "The product has been removed from the inventory." });
   };
 
-  const filteredProducts = useMemo(() => products?.filter(p => {
-    const categoryMatch = categoryFilter.length === 0 || categoryFilter.includes(p.category);
-    
-    const statusMatch = statusFilter.length === 0 || 
-      (statusFilter.includes('active') && p.stock > 0) ||
-      (statusFilter.includes('out_of_stock') && p.stock === 0) ||
-      (statusFilter.includes('low_stock') && p.stock > 0 && p.stock < 10);
-
-    const searchMatch = debouncedSearchTerm ?
-      p.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-      p.sku.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
-      p.category.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) : true;
+  const filteredProducts = useMemo(() => {
+    if (!products) return [];
+    return products.filter(p => {
+      const categoryMatch = categoryFilter.length === 0 || categoryFilter.includes(p.category);
       
-    return categoryMatch && statusMatch && searchMatch;
-  }) || [], [products, categoryFilter, statusFilter, debouncedSearchTerm]);
+      const statusMatch = statusFilter.length === 0 || 
+        (statusFilter.includes('active') && p.stock > 0) ||
+        (statusFilter.includes('out_of_stock') && p.stock === 0) ||
+        (statusFilter.includes('low_stock') && p.stock > 0 && p.stock < 10);
+
+      const searchMatch = debouncedSearchTerm ?
+        p.name.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        p.sku.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
+        p.category.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) : true;
+        
+      return categoryMatch && statusMatch && searchMatch;
+    });
+  }, [products, categoryFilter, statusFilter, debouncedSearchTerm]);
 
   const toggleFilter = (filterType: 'category' | 'status', value: string) => {
     const setter = filterType === 'category' ? setCategoryFilter : setStatusFilter;
