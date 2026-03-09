@@ -12,8 +12,8 @@ import { Separator } from '@/components/ui/separator';
 import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
 import { useAuthContext } from '@/components/app/auth-provider';
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
@@ -91,8 +91,6 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
-        const existingItem = cart.find(item => item.product.id === product.id);
-
         if (product.stock <= 0) {
             toast({
                 variant: "destructive",
@@ -102,6 +100,7 @@ export default function POSPage() {
             return;
         }
 
+        const existingItem = cart.find(item => item.product.id === product.id);
         if (existingItem && existingItem.quantity >= product.stock) {
             toast({
                 variant: "destructive",
@@ -110,7 +109,7 @@ export default function POSPage() {
             });
             return;
         }
-        
+
         setCart(currentCart => {
             if (existingItem) {
                 return currentCart.map(item =>
@@ -596,6 +595,9 @@ export default function POSPage() {
 
             <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
                 <DialogContent className="max-w-xs p-0">
+                    <DialogHeader className="p-4 pb-0 no-print">
+                        <DialogTitle>Receipt Preview</DialogTitle>
+                    </DialogHeader>
                     <div id="receipt-to-print">
                         {orderToPreview && (
                             <Receipt
@@ -620,3 +622,5 @@ export default function POSPage() {
         </>
     );
 }
+
+    
