@@ -15,7 +15,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useAuthContext } from '@/components/app/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from "@/firebase";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { usePaystackPayment } from 'react-paystack';
 import { collection, doc, writeBatch, increment, serverTimestamp } from 'firebase/firestore';
 import { Receipt } from '@/components/app/receipt';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -23,13 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
-const PaystackIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg width="24" height="24" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <path d="M14.9333 4.93333C14.9333 4.65333 14.7467 4.4 14.4667 4.26667L8.26667 0.0666667C8.13333 0 7.86667 0 7.73333 0.066667L1.53333 4.26667C1.25333 4.4 1.06667 4.65333 1.06667 4.93333V11.0667C1.06667 11.3467 1.25333 11.6 1.53333 11.7333L7.73333 15.9333C7.86667 16 8.13333 16 8.26667 15.9333L14.4667 11.7333C14.7467 11.6 14.9333 11.3467 14.9333 11.0667V4.93333ZM8 10.6667C5.52 10.6667 3.48 8.86667 3.2 6.4H5.2C5.48 7.64 6.61333 8.53333 8 8.53333C9.38667 8.53333 10.52 7.64 10.8 6.4H12.8C12.52 8.86667 10.48 10.6667 8 10.6667Z" fill="currentColor" />
-    </svg>
-);
-
-type PaymentMethod = 'CASH' | 'CARD' | 'SCAN' | 'PAYSTACK';
+type PaymentMethod = 'CASH' | 'CARD' | 'SCAN';
 
 type CompletedOrder = {
     id: string;
@@ -216,16 +209,6 @@ export default function POSPage() {
         }
     };
 
-    const paystackConfig = {
-        reference: (new Date()).getTime().toString(),
-        email: profile?.email || 'customer@example.com',
-        amount: Math.round(totalPayable * 100), // Amount in kobo/cents
-        publicKey: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '',
-        currency: 'KES'
-    };
-
-    const initializePayment = usePaystackPayment(paystackConfig);
-
     const handleCheckout = () => {
         if (cart.length === 0) {
             toast({ variant: "destructive", title: "Empty Cart" });
@@ -241,18 +224,7 @@ export default function POSPage() {
             }
         }
         
-        if (paymentMethod === 'PAYSTACK') {
-            if (!process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY === 'pk_test_your_public_key_here') {
-                 toast({ variant: "destructive", title: "Paystack Not Configured", description: "Please add your Paystack public key to the .env file." });
-                 return;
-            }
-            initializePayment({
-                onSuccess: (transaction) => finalizeSale('PAYSTACK', transaction.reference),
-                onClose: () => toast({ title: "Payment Canceled", description: "The payment popup was closed." }),
-            });
-        } else {
-            finalizeSale(paymentMethod);
-        }
+        finalizeSale(paymentMethod);
     };
 
     const handleNewSale = () => {
@@ -490,11 +462,10 @@ export default function POSPage() {
                             <CardHeader>
                                 <CardTitle>Payment Method</CardTitle>
                             </CardHeader>
-                            <CardContent className="grid grid-cols-2 gap-4">
+                            <CardContent className="grid grid-cols-3 gap-4">
                                 <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CASH')}> <HandCoins className="h-6 w-6" />CASH</Button>
                                 <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CARD')}> <CreditCard className="h-6 w-6" />CARD</Button>
                                 <Button variant={paymentMethod === 'SCAN' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('SCAN')}> <ScanLine className="h-6 w-6" />SCAN TO PAY</Button>
-                                <Button variant={paymentMethod === 'PAYSTACK' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('PAYSTACK')}> <PaystackIcon className="h-6 w-6" />PAYSTACK</Button>
                             </CardContent>
                         </Card>
 
