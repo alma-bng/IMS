@@ -73,8 +73,9 @@ export default function POSPage() {
     const paystackConfig = {
         reference: new Date().getTime().toString(),
         email: profile?.email || 'customer@example.com',
-        amount: totalPayable * 100, // Paystack amount is in kobo
+        amount: totalPayable * 100, // Paystack amount is in the lowest currency unit (e.g., cents)
         publicKey: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '',
+        currency: 'KES',
     };
     
     const initializePayment = usePaystackPayment(paystackConfig);
