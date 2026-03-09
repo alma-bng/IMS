@@ -77,7 +77,7 @@ export default function POSPage() {
         publicKey: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '',
     };
     
-    const { initializePayment } = usePaystackPayment(paystackConfig);
+    const initializePayment = usePaystackPayment(paystackConfig);
 
     useEffect(() => {
         const handler = setTimeout(() => {
@@ -243,14 +243,16 @@ export default function POSPage() {
                 toast({ variant: "destructive", title: "Configuration Error", description: "Paystack public key is not set." });
                 return;
             }
-            initializePayment({
-                onSuccess: (transaction) => {
-                    finalizeSale('PAYSTACK', transaction.reference);
-                },
-                onClose: () => {
-                    toast({ variant: "default", title: "Payment Canceled", description: "The payment process was not completed." });
-                }
-            });
+
+            const onSuccess = (transaction: any) => {
+                finalizeSale('PAYSTACK', transaction.reference);
+            };
+        
+            const onClose = () => {
+                toast({ variant: "default", title: "Payment Canceled", description: "The payment process was not completed." });
+            };
+
+            initializePayment(onSuccess, onClose);
         }
     };
 
@@ -298,39 +300,9 @@ export default function POSPage() {
         if (printableArea) {
             const printWindow = window.open('', '_blank');
             if (printWindow) {
-                const styles = Array.from(document.styleSheets)
-                    .map(styleSheet => {
-                        try {
-                            return Array.from(styleSheet.cssRules)
-                                .map(rule => rule.cssText)
-                                .join('');
-                        } catch (e) {
-                            console.log('Access to stylesheet %s is denied. Skipping.', styleSheet.href);
-                            return '';
-                        }
-                    })
-                    .join('');
-
                 printWindow.document.write('<html><head><title>Print Receipt</title>');
-                printWindow.document.write('<style>');
-                printWindow.document.write(styles);
-                printWindow.document.write(`
-                    @media print {
-                        body {
-                            -webkit-print-color-adjust: exact;
-                            print-color-adjust: exact;
-                        }
-                        .no-print { display: none !important; }
-                        .printable-receipt {
-                            visibility: visible !important;
-                            position: absolute;
-                            left: 0;
-                            top: 0;
-                            width: 100%;
-                        }
-                    }
-                `);
-                printWindow.document.write('</style></head><body>');
+                printWindow.document.write('<style>@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .no-print { display: none !important; } .printable-receipt { font-family: monospace; color: black; background: white; width: 320px; margin: 0 auto; padding: 1rem; font-size: 0.75rem; } .printable-receipt h2 { font-size: 1rem; font-weight: bold; } .printable-receipt .text-center { text-align: center; } .printable-receipt .space-y-1 > * + * { margin-top: 0.25rem; } .printable-receipt .mb-3 { margin-bottom: 0.75rem; } .printable-receipt .border-t { border-top-width: 1px; } .printable-receipt .border-b { border-bottom-width: 1px; } .printable-receipt .border-dashed { border-style: dashed; } .printable-receipt .border-black { border-color: black; } .printable-receipt .my-2 { margin-top: 0.5rem; margin-bottom: 0.5rem; } .printable-receipt .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; } .printable-receipt .space-y-0_5 > * + * { margin-top: 0.125rem; } .printable-receipt .flex { display: flex; } .printable-receipt .justify-between { justify-content: space-between; } .printable-receipt table { width: 100%; } .printable-receipt th { font-weight: bold; } .printable-receipt .text-left { text-align: left; } .printable-receipt .text-right { text-align: right; } .printable-receipt .py-0_5 { padding-top: 0.125rem; padding-bottom: 0.125rem; } .printable-receipt .align-top { vertical-align: top; } .printable-receipt .pr-2 { padding-right: 0.5rem; } .printable-receipt .mt-2 { margin-top: 0.5rem; } .printable-receipt .pt-2 { padding-top: 0.5rem; } .printable-receipt .my-1 { margin-top: 0.25rem; margin-bottom: 0.25rem; } .printable-receipt .font-bold { font-weight: bold; } .printable-receipt .text-sm { font-size: 0.875rem; } .printable-receipt .mt-4 { margin-top: 1rem; } }</style>');
+                printWindow.document.write('</head><body>');
                 printWindow.document.write(printableArea.innerHTML);
                 printWindow.document.write('</body></html>');
                 printWindow.document.close();
@@ -612,7 +584,7 @@ export default function POSPage() {
                     <DialogHeader className="p-4 pb-0 no-print">
                         <DialogTitle>Receipt Preview</DialogTitle>
                     </DialogHeader>
-                    <div id="receipt-to-print" className='p-4'>
+                    <div id="receipt-to-print">
                         {orderToPreview && (
                              <Receipt
                                 order={orderToPreview}
