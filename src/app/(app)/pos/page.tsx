@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from '@/components/ui/input';
@@ -22,7 +22,8 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
-type PaymentMethod = 'CASH' | 'CARD' | 'SCAN';
+
+type PaymentMethod = 'CASH' | 'CARD';
 
 type CompletedOrder = {
     id: string;
@@ -35,6 +36,7 @@ type CompletedOrder = {
     amountTendered?: number;
     changeDue?: number;
 };
+
 
 export default function POSPage() {
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -62,6 +64,11 @@ export default function POSPage() {
     const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
     const { data: storeSettings } = useDoc<StoreSettings>(storeSettingsRef);
 
+    const cartSubtotal = useMemo(() => cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0), [cart]);
+    const vat = useMemo(() => cartSubtotal * 0.16, [cartSubtotal]);
+    const discount = 0; // Simplified for now
+    const totalPayable = useMemo(() => cartSubtotal + vat - discount, [cartSubtotal, vat]);
+    
     useEffect(() => {
         const handler = setTimeout(() => {
             setDebouncedSearchTerm(searchTerm);
@@ -84,6 +91,8 @@ export default function POSPage() {
     }, [allProducts, debouncedSearchTerm]);
 
     const addProductToCart = (product: Product) => {
+        const existingItem = cart.find(item => item.product.id === product.id);
+
         if (product.stock <= 0) {
             toast({
                 variant: "destructive",
@@ -93,7 +102,6 @@ export default function POSPage() {
             return;
         }
 
-        const existingItem = cart.find(item => item.product.id === product.id);
         if (existingItem && existingItem.quantity >= product.stock) {
             toast({
                 variant: "destructive",
@@ -102,7 +110,7 @@ export default function POSPage() {
             });
             return;
         }
-
+        
         setCart(currentCart => {
             if (existingItem) {
                 return currentCart.map(item =>
@@ -138,11 +146,6 @@ export default function POSPage() {
         setAmountTendered('');
         setPaymentError(null);
     };
-
-    const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-    const vat = cartSubtotal * 0.16;
-    const discount = 0; // Simplified for now
-    const totalPayable = cartSubtotal + vat - discount;
 
     const tenderedAmount = Number(amountTendered);
     const changeDue = tenderedAmount > 0 ? tenderedAmount - totalPayable : 0;
@@ -214,17 +217,18 @@ export default function POSPage() {
             toast({ variant: "destructive", title: "Empty Cart" });
             return;
         }
-
+    
         setPaymentError(null);
-
+    
         if (paymentMethod === 'CASH') {
-             if (!tenderedAmount || tenderedAmount < totalPayable) {
+            if (!tenderedAmount || tenderedAmount < totalPayable) {
                 setPaymentError(`Amount must be at least KES ${totalPayable.toFixed(2)}.`);
                 return;
             }
+            finalizeSale('CASH');
+        } else {
+            finalizeSale(paymentMethod);
         }
-        
-        finalizeSale(paymentMethod);
     };
 
     const handleNewSale = () => {
@@ -251,8 +255,8 @@ export default function POSPage() {
             vat,
             paymentMethod: paymentMethod,
             createdAt: new Date(),
-            amountTendered: tenderedAmount ? Number(amountTendered) : undefined,
-            changeDue: tenderedAmount && Number(amountTendered) > totalPayable ? changeDue : undefined,
+            amountTendered: tenderedAmount ? Number(tenderedAmount) : undefined,
+            changeDue: tenderedAmount && Number(tenderedAmount) > totalPayable ? changeDue : undefined,
         };
         setOrderToPreview(order);
         setIsPreviewOpen(true);
@@ -265,40 +269,46 @@ export default function POSPage() {
             setIsPreviewOpen(true);
         }
     };
-
+    
     const handlePrint = () => {
         const printableArea = document.getElementById('receipt-to-print');
-        if (!printableArea) return;
-    
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-            toast({ variant: 'destructive', title: 'Could not open print window. Please disable your pop-up blocker.' });
-            return;
+        if (printableArea) {
+            const printWindow = window.open('', '_blank');
+            if (printWindow) {
+                printWindow.document.write('<html><head><title>Print Receipt</title>');
+                printWindow.document.write('<link rel="stylesheet" href="/globals.css" type="text/css" />');
+                printWindow.document.write(`
+                    <style>
+                        @media print {
+                            body {
+                                -webkit-print-color-adjust: exact;
+                                print-color-adjust: exact;
+                                color: black !important;
+                                background-color: white !important;
+                            }
+                            .no-print { display: none !important; }
+                            .printable-receipt {
+                                visibility: visible !important;
+                                position: absolute;
+                                left: 0;
+                                top: 0;
+                                width: 100%;
+                            }
+                        }
+                    </style>
+                `);
+                printWindow.document.write('</head><body style="color: black; background-color: white;">');
+                printWindow.document.write(printableArea.innerHTML);
+                printWindow.document.write('</body></html>');
+                printWindow.document.close();
+                
+                setTimeout(() => {
+                    printWindow.focus();
+                    printWindow.print();
+                    printWindow.close();
+                }, 500);
+            }
         }
-    
-        const styles = Array.from(document.styleSheets)
-            .map(styleSheet => {
-                try {
-                    return Array.from(styleSheet.cssRules)
-                        .map(rule => rule.cssText)
-                        .join('');
-                } catch (e) {
-                    console.warn('Cannot access stylesheet:', e);
-                    return '';
-                }
-            })
-            .join('');
-
-        printWindow.document.write('<html><head><title>Print Receipt</title>');
-        printWindow.document.write(`<style>${styles}</style>`);
-        printWindow.document.write('</head><body>');
-        printWindow.document.write(printableArea.innerHTML);
-        printWindow.document.write('</body></html>');
-    
-        printWindow.document.close();
-        printWindow.focus();
-        printWindow.print();
-        printWindow.close();
     };
 
 
@@ -462,10 +472,9 @@ export default function POSPage() {
                             <CardHeader>
                                 <CardTitle>Payment Method</CardTitle>
                             </CardHeader>
-                            <CardContent className="grid grid-cols-3 gap-4">
+                            <CardContent className="grid grid-cols-2 gap-4">
                                 <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CASH')}> <HandCoins className="h-6 w-6" />CASH</Button>
                                 <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CARD')}> <CreditCard className="h-6 w-6" />CARD</Button>
-                                <Button variant={paymentMethod === 'SCAN' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('SCAN')}> <ScanLine className="h-6 w-6" />SCAN TO PAY</Button>
                             </CardContent>
                         </Card>
 
@@ -566,12 +575,24 @@ export default function POSPage() {
 
             <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
                 <DialogContent className="max-w-xs p-0">
+                     <div className="hidden">
+                        <div id="receipt-to-print">
+                            {orderToPreview && (
+                                <Receipt
+                                    order={orderToPreview}
+                                    cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
+                                    storeName={storeSettings?.storeName}
+                                    storeAddress={storeSettings?.storeAddress}
+                                />
+                            )}
+                        </div>
+                    </div>
                     <DialogHeader className="p-4 pb-0 no-print">
                         <DialogTitle>Receipt Preview</DialogTitle>
                     </DialogHeader>
-                    <div id="receipt-to-print">
+                    <div className='p-4'>
                         {orderToPreview && (
-                            <Receipt
+                             <Receipt
                                 order={orderToPreview}
                                 cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
                                 storeName={storeSettings?.storeName}
@@ -580,7 +601,7 @@ export default function POSPage() {
                         )}
                     </div>
                     {orderToPreview && (
-                        <DialogFooter className="p-4 pt-2 border-t no-print">
+                        <DialogFooter className="p-4 pt-0 border-t no-print">
                             <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
                             <Button onClick={handlePrint}>
                                 <Printer className="mr-2 h-4 w-4" />
@@ -593,5 +614,3 @@ export default function POSPage() {
         </>
     );
 }
-
-    
