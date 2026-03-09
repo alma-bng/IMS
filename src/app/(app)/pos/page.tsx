@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import type { CartItem, Product, StoreSettings, SaleItem } from "@/lib/types";
 import Image from "next/image";
 import { Separator } from '@/components/ui/separator';
-import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart } from 'lucide-react';
+import { Plus, Minus, Trash2, Search, ScanLine, CreditCard, HandCoins, Printer, CheckCircle, X, ShoppingCart, Smartphone } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuthContext } from '@/components/app/auth-provider';
@@ -21,9 +21,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { usePaystackPayment } from 'react-paystack';
 
 
-type PaymentMethod = 'CASH' | 'CARD';
+type PaymentMethod = 'CASH' | 'CARD' | 'PAYSTACK';
 
 type CompletedOrder = {
     id: string;
@@ -69,6 +70,15 @@ export default function POSPage() {
     const discount = 0; // Simplified for now
     const totalPayable = useMemo(() => cartSubtotal + vat - discount, [cartSubtotal, vat]);
     
+    const paystackConfig = {
+        reference: new Date().getTime().toString(),
+        email: profile?.email || 'customer@example.com',
+        amount: totalPayable * 100, // Paystack amount is in kobo
+        publicKey: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || '',
+    };
+    
+    const { initializePayment } = usePaystackPayment(paystackConfig);
+
     useEffect(() => {
         const handler = setTimeout(() => {
             setDebouncedSearchTerm(searchTerm);
@@ -226,8 +236,21 @@ export default function POSPage() {
                 return;
             }
             finalizeSale('CASH');
-        } else {
-            finalizeSale(paymentMethod);
+        } else if (paymentMethod === 'CARD') {
+            finalizeSale('CARD');
+        } else if (paymentMethod === 'PAYSTACK') {
+            if (!paystackConfig.publicKey) {
+                toast({ variant: "destructive", title: "Configuration Error", description: "Paystack public key is not set." });
+                return;
+            }
+            initializePayment({
+                onSuccess: (transaction) => {
+                    finalizeSale('PAYSTACK', transaction.reference);
+                },
+                onClose: () => {
+                    toast({ variant: "default", title: "Payment Canceled", description: "The payment process was not completed." });
+                }
+            });
         }
     };
 
@@ -275,38 +298,48 @@ export default function POSPage() {
         if (printableArea) {
             const printWindow = window.open('', '_blank');
             if (printWindow) {
-                printWindow.document.write('<html><head><title>Print Receipt</title>');
-                printWindow.document.write('<link rel="stylesheet" href="/globals.css" type="text/css" />');
-                printWindow.document.write(`
-                    <style>
-                        @media print {
-                            body {
-                                -webkit-print-color-adjust: exact;
-                                print-color-adjust: exact;
-                                color: black !important;
-                                background-color: white !important;
-                            }
-                            .no-print { display: none !important; }
-                            .printable-receipt {
-                                visibility: visible !important;
-                                position: absolute;
-                                left: 0;
-                                top: 0;
-                                width: 100%;
-                            }
+                const styles = Array.from(document.styleSheets)
+                    .map(styleSheet => {
+                        try {
+                            return Array.from(styleSheet.cssRules)
+                                .map(rule => rule.cssText)
+                                .join('');
+                        } catch (e) {
+                            console.log('Access to stylesheet %s is denied. Skipping.', styleSheet.href);
+                            return '';
                         }
-                    </style>
+                    })
+                    .join('');
+
+                printWindow.document.write('<html><head><title>Print Receipt</title>');
+                printWindow.document.write('<style>');
+                printWindow.document.write(styles);
+                printWindow.document.write(`
+                    @media print {
+                        body {
+                            -webkit-print-color-adjust: exact;
+                            print-color-adjust: exact;
+                        }
+                        .no-print { display: none !important; }
+                        .printable-receipt {
+                            visibility: visible !important;
+                            position: absolute;
+                            left: 0;
+                            top: 0;
+                            width: 100%;
+                        }
+                    }
                 `);
-                printWindow.document.write('</head><body style="color: black; background-color: white;">');
+                printWindow.document.write('</style></head><body>');
                 printWindow.document.write(printableArea.innerHTML);
                 printWindow.document.write('</body></html>');
                 printWindow.document.close();
                 
-                setTimeout(() => {
+                printWindow.onload = () => {
                     printWindow.focus();
                     printWindow.print();
                     printWindow.close();
-                }, 500);
+                };
             }
         }
     };
@@ -472,9 +505,10 @@ export default function POSPage() {
                             <CardHeader>
                                 <CardTitle>Payment Method</CardTitle>
                             </CardHeader>
-                            <CardContent className="grid grid-cols-2 gap-4">
+                            <CardContent className="grid grid-cols-3 gap-4">
                                 <Button variant={paymentMethod === 'CASH' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CASH')}> <HandCoins className="h-6 w-6" />CASH</Button>
                                 <Button variant={paymentMethod === 'CARD' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('CARD')}> <CreditCard className="h-6 w-6" />CARD</Button>
+                                <Button variant={paymentMethod === 'PAYSTACK' ? 'default' : 'outline'} className='h-20 flex-col gap-2' onClick={() => setPaymentMethod('PAYSTACK')}> <Smartphone className="h-6 w-6" />PAYSTACK</Button>
                             </CardContent>
                         </Card>
 
@@ -575,22 +609,10 @@ export default function POSPage() {
 
             <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
                 <DialogContent className="max-w-xs p-0">
-                     <div className="hidden">
-                        <div id="receipt-to-print">
-                            {orderToPreview && (
-                                <Receipt
-                                    order={orderToPreview}
-                                    cashierName={profile ? `${profile.firstName} ${profile.lastName}` : 'N/A'}
-                                    storeName={storeSettings?.storeName}
-                                    storeAddress={storeSettings?.storeAddress}
-                                />
-                            )}
-                        </div>
-                    </div>
                     <DialogHeader className="p-4 pb-0 no-print">
                         <DialogTitle>Receipt Preview</DialogTitle>
                     </DialogHeader>
-                    <div className='p-4'>
+                    <div id="receipt-to-print" className='p-4'>
                         {orderToPreview && (
                              <Receipt
                                 order={orderToPreview}
