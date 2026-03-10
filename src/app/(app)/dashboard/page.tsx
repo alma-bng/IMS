@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useEffect } from 'react';
@@ -13,11 +12,15 @@ import { Button } from "@/components/ui/button";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy } from "firebase/firestore";
 import type { Sale } from "@/lib/types";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import Papa from 'papaparse';
+import { useToast } from '@/hooks/use-toast';
 
 export default function DashboardPage() {
   const { role, isProfileLoading } = useAuthContext();
   const router = useRouter();
   const firestore = useFirestore();
+  const { toast } = useToast();
 
   const canViewDashboard = !isProfileLoading && role && role !== 'cashier';
 
@@ -36,6 +39,49 @@ export default function DashboardPage() {
     }
   }, [role, isProfileLoading, router]);
 
+  const handleDownloadCSV = () => {
+    if (!sales || sales.length === 0) {
+      toast({
+        variant: "destructive",
+        title: "No data to export",
+        description: "There are no sales in the current view to export.",
+      });
+      return;
+    }
+
+    const dataForCsv = sales.map(sale => ({
+      'Sale ID': sale.id,
+      'Date': sale.createdAt ? sale.createdAt.toDate().toISOString() : 'N/A',
+      'User ID': sale.userId,
+      'Payment Method': sale.paymentMethod,
+      'Subtotal (KES)': sale.subtotal.toFixed(2),
+      'VAT (KES)': sale.vat.toFixed(2),
+      'Total Price (KES)': sale.totalPrice.toFixed(2),
+      'Number of Items': sale.items.length,
+      'Items': sale.items.map(i => `${i.productName} (x${i.quantity})`).join(', '),
+    }));
+
+    const csv = Papa.unparse(dataForCsv);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    if (link.href) {
+      URL.revokeObjectURL(link.href);
+    }
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    link.setAttribute('download', `sales-export-${timestamp}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    toast({
+        title: "Download Started",
+        description: "Your sales data export has started.",
+      });
+  };
+
   if (isProfileLoading || !canViewDashboard) {
     return (
       <div className="flex h-[80vh] w-full items-center justify-center">
@@ -53,10 +99,19 @@ export default function DashboardPage() {
         <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
         <div className="flex flex-wrap items-center gap-2">
           <DateRangePicker />
-          <Button>
-            <Download className="mr-2 h-4 w-4" />
-            Download
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button>
+                <Download className="mr-2 h-4 w-4" />
+                Download
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={handleDownloadCSV} disabled={salesLoading || !sales || sales.length === 0}>
+                Download Sales as CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
