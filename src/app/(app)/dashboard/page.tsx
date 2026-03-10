@@ -15,6 +15,8 @@ import type { Sale } from "@/lib/types";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import Papa from 'papaparse';
 import { useToast } from '@/hooks/use-toast';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export default function DashboardPage() {
   const { role, isProfileLoading } = useAuthContext();
@@ -82,6 +84,63 @@ export default function DashboardPage() {
       });
   };
 
+  const handleDownloadPDF = async () => {
+    const dashboardElement = document.getElementById('dashboard-content');
+    if (!dashboardElement) {
+        toast({
+            variant: "destructive",
+            title: "Export Failed",
+            description: "Could not find dashboard content to export.",
+        });
+        return;
+    }
+
+    const { id: toastId, update: updateToast } = toast({
+        title: "Generating PDF...",
+        description: "Please wait, this may take a moment.",
+    });
+
+    try {
+        const canvas = await html2canvas(dashboardElement, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+
+        const pdf = new jsPDF({
+            orientation: 'p',
+            unit: 'mm',
+            format: 'a4',
+        });
+        
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const imgProps = pdf.getImageProperties(imgData);
+        const imgRatio = imgProps.width / imgProps.height;
+        const reportWidth = pdfWidth - 20; // 10mm margin on each side
+        const reportHeight = reportWidth / imgRatio;
+
+        const logoResponse = await fetch('/assets/IMS_LOGO.png');
+        const logoBlob = await logoResponse.blob();
+        const reader = new FileReader();
+        reader.readAsDataURL(logoBlob);
+        reader.onloadend = () => {
+            const logoDataUrl = reader.result as string;
+
+            pdf.addImage(logoDataUrl, 'PNG', 15, 10, 30, 30);
+            pdf.setFontSize(20);
+            pdf.text("Dashboard Report", pdfWidth / 2, 25, { align: 'center' });
+
+            pdf.addImage(imgData, 'PNG', 10, 45, reportWidth, reportHeight);
+
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            pdf.save(`dashboard-report-${timestamp}.pdf`);
+
+            updateToast({ id: toastId, title: "Download Started", description: "Your PDF report has started downloading." });
+        };
+    } catch (error) {
+        console.error("Error generating PDF:", error);
+        updateToast({ id: toastId, variant: 'destructive', title: 'PDF Export Failed', description: 'An error occurred while generating the PDF.' });
+    }
+  };
+
+
   if (isProfileLoading || !canViewDashboard) {
     return (
       <div className="flex h-[80vh] w-full items-center justify-center">
@@ -110,44 +169,49 @@ export default function DashboardPage() {
               <DropdownMenuItem onClick={handleDownloadCSV} disabled={salesLoading || !sales || sales.length === 0}>
                 Download Sales as CSV
               </DropdownMenuItem>
+               <DropdownMenuItem onClick={handleDownloadPDF} disabled={salesLoading}>
+                Download Report as PDF
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <KpiCard 
-          title="Total Revenue" 
-          value={`KES ${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
-          description="+20.1% from last month" 
-          icon={<DollarSign className="h-4 w-4 text-muted-foreground" />} 
-          isLoading={salesLoading}
-        />
-        <KpiCard 
-          title="Subscriptions" 
-          value="+2350" 
-          description="+180.1% from last month" 
-          icon={<Users className="h-4 w-4 text-muted-foreground" />} 
-        />
-        <KpiCard 
-          title="Sales" 
-          value={`+${totalSales.toLocaleString()}`} 
-          description="+19% from last month" 
-          icon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
-          isLoading={salesLoading} 
-        />
-        <KpiCard 
-          title="Active Now" 
-          value="+573" 
-          description="+201 since last hour" 
-          icon={<Activity className="h-4 w-4 text-muted-foreground" />} 
-        />
-      </div>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-        <div className="col-span-4">
-          <ProductPerformanceChart salesData={sales || []} isLoading={salesLoading} />
+      <div id="dashboard-content">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <KpiCard 
+            title="Total Revenue" 
+            value={`KES ${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} 
+            description="+20.1% from last month" 
+            icon={<DollarSign className="h-4 w-4 text-muted-foreground" />} 
+            isLoading={salesLoading}
+          />
+          <KpiCard 
+            title="Subscriptions" 
+            value="+2350" 
+            description="+180.1% from last month" 
+            icon={<Users className="h-4 w-4 text-muted-foreground" />} 
+          />
+          <KpiCard 
+            title="Sales" 
+            value={`+${totalSales.toLocaleString()}`} 
+            description="+19% from last month" 
+            icon={<CreditCard className="h-4 w-4 text-muted-foreground" />}
+            isLoading={salesLoading} 
+          />
+          <KpiCard 
+            title="Active Now" 
+            value="+573" 
+            description="+201 since last hour" 
+            icon={<Activity className="h-4 w-4 text-muted-foreground" />} 
+          />
         </div>
-        <div className="col-span-4 lg:col-span-3">
-          <RecentSales salesData={sales || []} isLoading={salesLoading} />
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7 mt-4">
+          <div className="col-span-4">
+            <ProductPerformanceChart salesData={sales || []} isLoading={salesLoading} />
+          </div>
+          <div className="col-span-4 lg:col-span-3">
+            <RecentSales salesData={sales || []} isLoading={salesLoading} />
+          </div>
         </div>
       </div>
     </div>
