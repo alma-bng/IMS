@@ -2,11 +2,8 @@ import { Button } from "@/components/ui/button";
 import { Boxes, BrainCircuit, ShoppingCart, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function LandingPage() {
-  const heroImage = PlaceHolderImages.find(p => p.id === 'landing-hero');
-
   return (
     <div className="dark">
       <div className="flex flex-col min-h-screen bg-background text-foreground">
@@ -35,7 +32,7 @@ export default function LandingPage() {
           {/* Hero Section */}
           <section className="w-full py-12 md:py-24 lg:py-32 xl:py-48">
             <div className="container px-4 md:px-6">
-              <div className="grid gap-6 lg:grid-cols-[1fr_400px] lg:gap-12 xl:grid-cols-[1fr_600px]">
+              <div className="grid gap-6 lg:grid-cols-[1fr_400px] lg:gap-12 xl:grid-cols-[1fr_500px]">
                 <div className="flex flex-col justify-center space-y-4">
                   <div className="space-y-2">
                     <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none">
@@ -54,16 +51,9 @@ export default function LandingPage() {
                     </Button>
                   </div>
                 </div>
-                {heroImage && (
-                  <Image
-                    src={heroImage.imageUrl}
-                    width="600"
-                    height="400"
-                    alt={heroImage.description}
-                    className="mx-auto aspect-video overflow-hidden rounded-xl object-cover sm:w-full lg:order-last"
-                    data-ai-hint={heroImage.imageHint}
-                  />
-                )}
+                <div className="flex items-center justify-center lg:order-last">
+                    <Boxes className="h-48 w-48 text-primary/20 sm:h-64 sm:w-64 lg:h-80 lg:w-80" strokeWidth={1} />
+                </div>
               </div>
             </div>
           </section>
@@ -134,7 +124,7 @@ export default function LandingPage() {
 
         {/* Footer */}
         <footer className="flex flex-col gap-2 sm:flex-row py-6 w-full shrink-0 items-center px-4 md:px-6 border-t">
-          <p className="text-xs text-muted-foreground">&copy; 2024 IMS. All rights reserved.</p>
+          <p className="text-xs text-muted-foreground">&copy; 2026 IMS. All rights reserved.</p>
           <nav className="sm:ml-auto flex gap-4 sm:gap-6">
             <Link href="#" className="text-xs hover:underline underline-offset-4">
               Terms of Service

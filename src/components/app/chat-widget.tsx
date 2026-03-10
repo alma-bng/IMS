@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef, useEffect } from "react";
@@ -8,6 +7,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Bot, MessageSquare, X, Send, Wallet, TrendingUp, AlertTriangle, Loader2 } from "lucide-react";
 import { getAssistantResponse } from "@/app/actions/assistant";
 import { cn } from "@/lib/utils";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy, limit } from "firebase/firestore";
+import type { Product, Sale } from "@/lib/types";
+
 
 type Message = {
     type: 'user' | 'assistant';
@@ -22,6 +25,15 @@ export function ChatWidget() {
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  const firestore = useFirestore();
+
+  // Fetch live data for the AI assistant's context
+  const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
+  const { data: products } = useCollection<Product>(productsRef);
+
+  const salesRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'sales'), orderBy('createdAt', 'desc'), limit(20)) : null, [firestore]);
+  const { data: sales } = useCollection<Sale>(salesRef);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -38,7 +50,8 @@ export function ChatWidget() {
     setInputValue('');
     setIsLoading(true);
     
-    const result = await getAssistantResponse(userMessageContent);
+    const context = { products, sales };
+    const result = await getAssistantResponse(userMessageContent, context);
 
     let assistantMessageContent: React.ReactNode;
     if (result.error) {

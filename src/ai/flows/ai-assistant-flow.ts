@@ -12,6 +12,20 @@ import { z } from 'zod';
 
 const AiAssistantInputSchema = z.object({
   query: z.string().describe("The user's query to the assistant."),
+  products: z.array(z.object({
+    name: z.string(),
+    stock: z.number(),
+    price: z.number(),
+    category: z.string(),
+  })).optional().describe('A list of products available in the inventory.'),
+  sales: z.array(z.object({
+    totalPrice: z.number(),
+    createdAt: z.any(),
+    items: z.array(z.object({
+      productName: z.string(),
+      quantity: z.number(),
+    })),
+  })).optional().describe('A list of recent sales transactions.'),
 });
 export type AiAssistantInput = z.infer<typeof AiAssistantInputSchema>;
 
@@ -30,9 +44,21 @@ const aiAssistantPrompt = ai.definePrompt({
   output: { schema: AiAssistantOutputSchema },
   prompt: `You are an expert AI assistant for an Inventory Management System (IMS). Your name is 'IMS Assistant'. You are helpful, friendly, and an expert in business intelligence, inventory, sales, and supplier data.
 
-When asked a question, provide a concise and accurate response based on the context of an IMS. Your persona is professional yet approachable.
+When asked a question, provide a concise and accurate response based on the context of an IMS and the data provided below. Your persona is professional yet approachable.
 
-If you are asked to perform an action (e.g., "summarize sales"), but you lack the necessary data or tools, you should state what you need. For example: "I can summarize the sales for you. To do that, I would need access to the sales data for the specified period."
+--- Available Data Context ---
+{{#if products}}
+You have been provided with a list of {{products.length}} products in the inventory. Use this data to answer questions about stock levels, product prices, categories, and total inventory value. To calculate total inventory value, you must sum the (price * stock) for all products.
+{{/if}}
+{{#if sales}}
+You have been provided with a list of the {{sales.length}} most recent sales. Use this to answer questions about recent transactions.
+{{/if}}
+{{#unless products}}{{#unless sales}}
+No live data context was provided for this query.
+{{/unless}}{{/unless}}
+---
+
+If you are asked to perform an action (e.g., "summarize sales for last month"), but you lack the necessary data, you should state what you need. For example: "I can only see the last 20 sales. To summarize for the whole month, I would need access to all sales data for that period."
 
 Keep your answers brief and to the point. You can use markdown for formatting lists, bolding, etc.
 

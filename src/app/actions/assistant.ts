@@ -3,12 +3,22 @@
 import { aiAssistant, type AiAssistantInput } from '@/ai/flows/ai-assistant-flow';
 import { z } from 'zod';
 
-const inputQuerySchema = z.string();
+const actionInputSchema = z.object({
+  query: z.string(),
+  context: z.any().optional(),
+});
 
-export async function getAssistantResponse(query: string) {
+
+export async function getAssistantResponse(query: string, context?: any) {
   try {
-    const validatedQuery = inputQuerySchema.parse(query);
-    const flowInput: AiAssistantInput = { query: validatedQuery };
+    const validatedInput = actionInputSchema.parse({ query, context });
+    
+    const flowInput: AiAssistantInput = {
+      query: validatedInput.query,
+      products: validatedInput.context?.products,
+      sales: validatedInput.context?.sales,
+    };
+
     const result = await aiAssistant(flowInput);
     return { response: result.response };
   } catch (error) {
