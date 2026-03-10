@@ -1,6 +1,12 @@
 {
   "placeholderImages": [
     {
+      "id": "landing-hero",
+      "description": "Warehouse with forklift",
+      "imageUrl": "https://images.unsplash.com/photo-1565610222536-ef125c59da2e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHx3YXJlaG91c2UlMjBmb3JrbGlmdHxlbnwwfHx8fDE3NzM3NDA0NTB8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "warehouse forklift"
+    },
+    {
       "id": "p1",
       "description": "Wireless over-ear headphones",
       "imageUrl": "https://images.unsplash.com/photo-1651435866499-d9538767a36e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxoZWFkcGhvbmVzJTIwYXVkaW98ZW58MHx8fHwxNzcyMDE1OTY2fDA&ixlib=rb-4.1.0&q=80&w=1080",
