@@ -50,8 +50,21 @@ export function ChatWidget() {
     setInputValue('');
     setIsLoading(true);
     
-    const context = { products, sales };
-    const result = await getAssistantResponse(userMessageContent, context);
+    // Manually serialize the context data to remove Firebase Timestamps
+    const plainContext = {
+      products: products?.map(p => ({
+        ...p,
+        // Convert Timestamps to ISO strings if they exist
+        createdAt: p.createdAt?.toDate ? p.createdAt.toDate().toISOString() : p.createdAt,
+        updatedAt: p.updatedAt?.toDate ? p.updatedAt.toDate().toISOString() : p.updatedAt,
+      })),
+      sales: sales?.map(s => ({
+        ...s,
+        createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt,
+      })),
+    };
+    
+    const result = await getAssistantResponse(userMessageContent, plainContext);
 
     let assistantMessageContent: React.ReactNode;
     if (result.error) {
