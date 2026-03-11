@@ -150,6 +150,23 @@
         "storeAddress": { "type": "string", "description": "The physical address of the store." }
       },
       "required": ["storeName", "storeAddress"]
+    },
+    "StockAdjustment": {
+      "title": "Stock Adjustment",
+      "description": "Records a manual change to a product's stock level.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the adjustment." },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "quantityChange": { "type": "number", "description": "The amount the stock changed by. Can be positive or negative." },
+        "reason": { "type": "string", "enum": ["DAMAGED_GOODS", "MANUAL_RESTOCK", "EXPIRED_REMOVAL", "STOCK_COUNT_CORRECTION", "INITIAL_STOCK"], "description": "The reason for the stock adjustment." },
+        "adjustedByUserId": { "type": "string" },
+        "adjustedByUserName": { "type": "string" },
+        "reference": { "type": "string", "description": "An optional reference code for the adjustment." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "productName", "quantityChange", "reason", "adjustedByUserId", "adjustedByUserName", "createdAt"]
     }
   },
   "auth": {
@@ -183,6 +200,12 @@
     "/settings/{settingsId}": {
       "schema": { "$ref": "#/entities/StoreSettings" },
       "description": "Stores global application settings. Use a single document with a fixed ID like 'store'."
+    },
+    "/stockAdjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/StockAdjustment" },
+      "description": "Stores a log of all manual changes made to inventory levels."
     }
   }
 }
+
+    

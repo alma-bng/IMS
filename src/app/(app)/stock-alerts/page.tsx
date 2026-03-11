@@ -1,9 +1,10 @@
+
 'use client';
 
 import React from 'react';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
-import type { Product, PurchaseOrder } from '@/lib/types';
+import { collection, query, where, orderBy } from 'firebase/firestore';
+import type { Product, PurchaseOrder, StockAdjustment } from '@/lib/types';
 import { KpiCard } from "@/components/app/kpi-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,14 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertCircle, FileText, ArrowRightLeft, ShoppingCart, Plus } from "lucide-react";
 import { Skeleton } from '@/components/ui/skeleton';
-
-// This data will remain static for now as its backend is not yet implemented.
-const adjustmentsLog = [
-    { date: "Oct 24, 09:15 AM", item: "Salt 500g", quantity: -12, reason: "DAMAGED_GOODS", adjustedBy: "Kevin Mutua", reference: "REF-ADJ-992" },
-    { date: "Oct 24, 08:30 AM", item: "Basmati Rice 5kg", quantity: 50, reason: "MANUAL_RESTOCK", adjustedBy: "Sarah Odhiambo", reference: "REF-ADJ-991" },
-    { date: "Oct 23, 04:45 PM", item: "Milk 500ml (UHT)", quantity: -4, reason: "EXPIRED_REMOVAL", adjustedBy: "Kevin Mutua", reference: "REF-ADJ-990" },
-    { date: "Oct 23, 11:20 AM", item: "Mineral Water 500ml", quantity: 24, reason: "STOCK_COUNT_CORRECTION", adjustedBy: "Admin Root", reference: "REF-ADJ-989" },
-];
+import { format } from 'date-fns';
 
 const getReasonBadge = (reason: string) => {
     switch (reason) {
@@ -45,6 +39,9 @@ export default function StockAlertsPage() {
     const poRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'purchaseOrders'), where('status', '==', 'Pending')) : null, [firestore]);
     const { data: draftOrders, isLoading: poLoading } = useCollection<PurchaseOrder>(poRef);
 
+    const adjustmentsRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'stockAdjustments'), orderBy('createdAt', 'desc')) : null, [firestore]);
+    const { data: adjustmentsLog, isLoading: adjustmentsLoading } = useCollection<StockAdjustment>(adjustmentsRef);
+
     const lowStockItems = React.useMemo(() => {
         if (!products) return [];
         // Low stock is defined as stock greater than 0 but less than 10
@@ -53,6 +50,12 @@ export default function StockAlertsPage() {
 
     const criticalStockCount = lowStockItems.length;
     const draftOrdersCount = draftOrders?.length ?? 0;
+    
+    const dailyAdjustmentsCount = React.useMemo(() => {
+        if (!adjustmentsLog) return 0;
+        const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        return adjustmentsLog.filter(log => log.createdAt && log.createdAt.toDate() > twentyFourHoursAgo).length;
+    }, [adjustmentsLog]);
 
     return (
         <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
@@ -86,9 +89,10 @@ export default function StockAlertsPage() {
                 />
                 <KpiCard
                     title="Daily Adjustments"
-                    value="28 Logged"
+                    value={`${dailyAdjustmentsCount} Logged`}
                     description={<span>Past 24 hours</span>}
                     icon={<ArrowRightLeft className="h-4 w-4 text-muted-foreground" />}
+                    isLoading={adjustmentsLoading}
                 />
             </div>
 
@@ -174,18 +178,37 @@ export default function StockAlertsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {adjustmentsLog.map((log) => (
-                                <TableRow key={log.reference}>
-                                    <TableCell>{log.date}</TableCell>
-                                    <TableCell className="font-medium">{log.item}</TableCell>
-                                    <TableCell className={`text-right font-bold ${log.quantity > 0 ? 'text-chart-2' : 'text-destructive'}`}>
-                                        {log.quantity > 0 ? `+${log.quantity}` : log.quantity}
+                            {adjustmentsLoading ? (
+                                [...Array(5)].map((_, i) => (
+                                    <TableRow key={i}>
+                                        <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                                        <TableCell className="text-right"><Skeleton className="h-5 w-12" /></TableCell>
+                                        <TableCell><Skeleton className="h-6 w-32 rounded-full" /></TableCell>
+                                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                                    </TableRow>
+                                ))
+                            ) : adjustmentsLog && adjustmentsLog.length > 0 ? (
+                                adjustmentsLog.map((log) => (
+                                    <TableRow key={log.id}>
+                                        <TableCell>{log.createdAt ? format(log.createdAt.toDate(), 'PPpp') : 'N/A'}</TableCell>
+                                        <TableCell className="font-medium">{log.productName}</TableCell>
+                                        <TableCell className={`text-right font-bold ${log.quantityChange > 0 ? 'text-chart-2' : 'text-destructive'}`}>
+                                            {log.quantityChange > 0 ? `+${log.quantityChange}` : log.quantityChange}
+                                        </TableCell>
+                                        <TableCell>{getReasonBadge(log.reason)}</TableCell>
+                                        <TableCell>{log.adjustedByUserName}</TableCell>
+                                        <TableCell>{log.reference || 'N/A'}</TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={6} className="h-24 text-center">
+                                        No stock adjustments have been logged yet.
                                     </TableCell>
-                                    <TableCell>{getReasonBadge(log.reason)}</TableCell>
-                                    <TableCell>{log.adjustedBy}</TableCell>
-                                    <TableCell>{log.reference}</TableCell>
                                 </TableRow>
-                            ))}
+                            )}
                         </TableBody>
                     </Table>
                 </CardContent>
@@ -194,3 +217,5 @@ export default function StockAlertsPage() {
         </div>
     )
 }
+
+    

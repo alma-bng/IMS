@@ -1,4 +1,5 @@
 
+
 export type Product = {
   id: string;
   sku: string;
@@ -103,3 +104,17 @@ export type StoreSettings = {
   storeName: string;
   storeAddress: string;
 };
+
+export type StockAdjustment = {
+  id: string;
+  productId: string;
+  productName: string;
+  quantityChange: number;
+  reason: 'DAMAGED_GOODS' | 'MANUAL_RESTOCK' | 'EXPIRED_REMOVAL' | 'STOCK_COUNT_CORRECTION' | 'INITIAL_STOCK';
+  adjustedByUserId: string;
+  adjustedByUserName: string;
+  reference?: string;
+  createdAt: any;
+};
+
+    

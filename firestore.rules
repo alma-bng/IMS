@@ -1,3 +1,4 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -119,5 +120,16 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow write: if hasRole('super_admin');
     }
+
+    // ----------------------------------------------------------------
+    // Collection Rules: stockAdjustments
+    // ----------------------------------------------------------------
+    match /stockAdjustments/{adjustmentId} {
+      allow list, get: if hasAnyRole(['admin', 'super_admin', 'inventory_manager', 'finance']);
+      allow create: if hasAnyRole(['admin', 'super_admin', 'inventory_manager']);
+      allow update, delete: if false; // Adjustments should be immutable
+    }
   }
 }
+
+    
