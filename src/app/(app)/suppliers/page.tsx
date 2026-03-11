@@ -104,7 +104,7 @@ export default function SuppliersPage() {
   const [poSupplier, setPoSupplier] = useState<Supplier | null>(null);
   const [poItems, setPoItems] = useState<PurchaseOrderItem[]>([]);
   const [poTotalAmount, setPoTotalAmount] = useState(0);
-  const newItemProductIdRef = useRef<HTMLButtonElement>(null);
+  const [newItemProductId, setNewItemProductId] = useState<string | undefined>();
   const newItemQtyRef = useRef<HTMLInputElement>(null);
   const newItemCostRef = useRef<HTMLInputElement>(null);
 
@@ -159,7 +159,7 @@ export default function SuppliersPage() {
 
   const handleAddItemToPo = (e: React.FormEvent) => {
       e.preventDefault();
-      const productId = newItemProductIdRef.current?.dataset.value;
+      const productId = newItemProductId;
       const quantity = newItemQtyRef.current?.value;
       const cost = newItemCostRef.current?.value;
       const product = products?.find(p => p.id === productId);
@@ -172,7 +172,8 @@ export default function SuppliersPage() {
               cost: Number(cost),
           };
           setPoItems(prev => [...prev, newItem]);
-          // Reset form - this is tricky with refs, might need to clear them manually
+          // Reset form
+          setNewItemProductId(undefined);
           if(newItemQtyRef.current) newItemQtyRef.current.value = "1";
           if(newItemCostRef.current) newItemCostRef.current.value = "";
       } else {
@@ -600,8 +601,8 @@ export default function SuppliersPage() {
           <form onSubmit={handleAddItemToPo} className="grid grid-cols-12 gap-4 items-end border-b pb-4">
              <div className="col-span-5">
                 <Label>Product</Label>
-                <Select>
-                    <SelectTrigger ref={newItemProductIdRef} disabled={productsLoading}>
+                <Select value={newItemProductId} onValueChange={setNewItemProductId}>
+                    <SelectTrigger disabled={productsLoading}>
                         <SelectValue placeholder={productsLoading ? "Loading..." : "Select product"} />
                     </SelectTrigger>
                     <SelectContent>
