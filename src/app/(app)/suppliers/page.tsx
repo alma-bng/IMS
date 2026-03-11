@@ -1,10 +1,12 @@
 'use client';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useAuthContext } from '@/components/app/auth-provider';
-import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking, useDoc } from "@/firebase";
 import { collection, doc, serverTimestamp, orderBy, query } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import type { Supplier, PurchaseOrder, Product, PurchaseOrderItem } from '@/lib/types';
+import type { Supplier, PurchaseOrder, Product, PurchaseOrderItem, StoreSettings } from '@/lib/types';
+import jsPDF from 'jspdf';
+import { format } from 'date-fns';
 import {
   Avatar,
   AvatarFallback
@@ -98,6 +100,7 @@ export default function SuppliersPage() {
   // State for supplier dialog
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   // State for PO Dialog
   const [isPoDialogOpen, setIsPoDialogOpen] = useState(false);
@@ -121,6 +124,9 @@ export default function SuppliersPage() {
   
   const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
   const { data: products, isLoading: productsLoading } = useCollection<Product>(productsRef);
+
+  const storeSettingsRef = useMemoFirebase(() => firestore ? doc(firestore, 'settings', 'store') : null, [firestore]);
+  const { data: storeSettings } = useDoc<StoreSettings>(storeSettingsRef);
 
   // Debounce search term
   useEffect(() => {
@@ -252,6 +258,105 @@ export default function SuppliersPage() {
     const docRef = doc(firestore, "suppliers", supplierId);
     deleteDocumentNonBlocking(docRef);
     toast({ title: "Supplier Removed", description: "The supplier has been removed." });
+  };
+  
+    const getLogoDataUrl = () => new Promise<string>(async (resolve, reject) => {
+        try {
+            const logoResponse = await fetch('/assets/IMS_LOGO.png');
+            const logoBlob = await logoResponse.blob();
+            const reader = new FileReader();
+            reader.readAsDataURL(logoBlob);
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.onerror = (error) => reject(error);
+        } catch (error) {
+            reject(error);
+        }
+    });
+
+  const handleDownloadPoPdf = async (order: PurchaseOrder) => {
+    setIsGeneratingPdf(true);
+    const { id: toastId, update: updateToast } = toast({
+      title: "Generating PDF...",
+      description: `Preparing ${order.poNumber}.`,
+    });
+    
+    try {
+      const pdf = new jsPDF();
+      const logoDataUrl = await getLogoDataUrl();
+
+      // Header
+      pdf.addImage(logoDataUrl, 'PNG', 15, 10, 30, 30);
+      pdf.setFontSize(22);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text("Purchase Order", 200, 30, { align: 'right' });
+      
+      pdf.setFontSize(10);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(storeSettings?.storeName || 'IMS Kenya Flagship', 200, 40, { align: 'right' });
+      pdf.text(storeSettings?.storeAddress || '123 Biashara St, Nairobi', 200, 45, { align: 'right' });
+
+      // PO Details
+      pdf.setFontSize(12);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text("Vendor:", 15, 70);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(order.supplierName, 15, 76);
+      
+      pdf.setFont('helvetica', 'bold');
+      pdf.text("PO Number:", 140, 70);
+      pdf.setFont('helvetica', 'normal');
+      pdf.text(order.poNumber, 170, 70);
+      
+      pdf.setFont('helvetica', 'bold');
+      pdf.text("Date:", 140, 76);
+      pdf.setFont('helvetica', 'normal');
+      const orderDate = order.createdAt ? format(order.createdAt.toDate(), 'PPP') : 'N/A';
+      pdf.text(orderDate, 170, 76);
+      
+      // Items Table
+      let y = 95;
+      pdf.setFontSize(10);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text("Product", 15, y);
+      pdf.text("Qty", 120, y);
+      pdf.text("Unit Cost", 140, y);
+      pdf.text("Total", 195, y, { align: 'right' });
+      y += 2;
+      pdf.line(15, y, 195, y);
+      y += 8;
+      pdf.setFont('helvetica', 'normal');
+
+      order.items.forEach(item => {
+        if (y > 270) { // Add new page if content overflows
+            pdf.addPage();
+            y = 20;
+        }
+        pdf.text(item.productName, 15, y);
+        pdf.text(item.quantity.toString(), 120, y);
+        pdf.text(item.cost.toFixed(2), 140, y);
+        pdf.text((item.quantity * item.cost).toFixed(2), 195, y, { align: 'right' });
+        y += 7;
+      });
+      
+      y += 5;
+      pdf.line(15, y, 195, y);
+      y += 8;
+
+      // Total
+      pdf.setFontSize(12);
+      pdf.setFont('helvetica', 'bold');
+      pdf.text("Grand Total:", 140, y);
+      pdf.text(`KES ${order.totalAmount.toFixed(2)}`, 195, y, { align: 'right' });
+      
+      pdf.save(`PO-${order.poNumber.replace('#', '')}.pdf`);
+      
+      updateToast({ id: toastId, title: "Download Started", description: "Your PO PDF has started downloading." });
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      updateToast({ id: toastId, variant: 'destructive', title: 'PDF Export Failed', description: 'An error occurred while generating the PDF.' });
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
   
   // Memoized lists
@@ -471,6 +576,10 @@ export default function SuppliersPage() {
                                             <DropdownMenuContent align="end">
                                                 <DropdownMenuItem>View Order</DropdownMenuItem>
                                                 <DropdownMenuItem>Mark as Received</DropdownMenuItem>
+                                                <DropdownMenuItem onClick={() => handleDownloadPoPdf(order)} disabled={isGeneratingPdf}>
+                                                    <FileDown className="mr-2 h-4 w-4" />
+                                                    Download as PDF
+                                                </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem className="text-destructive">Cancel Order</DropdownMenuItem>
                                             </DropdownMenuContent>
