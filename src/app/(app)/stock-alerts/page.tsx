@@ -1,17 +1,18 @@
+'use client';
 
+import React from 'react';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import type { Product, PurchaseOrder } from '@/lib/types';
 import { KpiCard } from "@/components/app/kpi-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertCircle, FileText, ArrowRightLeft, ShoppingCart, Plus } from "lucide-react";
+import { Skeleton } from '@/components/ui/skeleton';
 
-const lowStockItems = [
-    { name: "Maize Flour 2kg", sku: "MZ-002-KE", currentStock: 5, threshold: 20, unitPrice: 230.00, supplier: "Ungu Group" },
-    { name: "Cooking Oil 1L", sku: "CO-110-KE", currentStock: 2, threshold: 15, unitPrice: 310.00, supplier: "Pwani Life" },
-    { name: "Sugar 1kg", sku: "SG-011-KE", currentStock: 8, threshold: 10, unitPrice: 155.00, supplier: "Mumias Sugar" },
-];
-
+// This data will remain static for now as its backend is not yet implemented.
 const adjustmentsLog = [
     { date: "Oct 24, 09:15 AM", item: "Salt 500g", quantity: -12, reason: "DAMAGED_GOODS", adjustedBy: "Kevin Mutua", reference: "REF-ADJ-992" },
     { date: "Oct 24, 08:30 AM", item: "Basmati Rice 5kg", quantity: 50, reason: "MANUAL_RESTOCK", adjustedBy: "Sarah Odhiambo", reference: "REF-ADJ-991" },
@@ -36,6 +37,23 @@ const getReasonBadge = (reason: string) => {
 
 
 export default function StockAlertsPage() {
+    const firestore = useFirestore();
+
+    const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
+    const { data: products, isLoading: productsLoading } = useCollection<Product>(productsRef);
+
+    const poRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'purchaseOrders'), where('status', '==', 'Pending')) : null, [firestore]);
+    const { data: draftOrders, isLoading: poLoading } = useCollection<PurchaseOrder>(poRef);
+
+    const lowStockItems = React.useMemo(() => {
+        if (!products) return [];
+        // Low stock is defined as stock greater than 0 but less than 10
+        return products.filter(p => p.stock > 0 && p.stock < 10);
+    }, [products]);
+
+    const criticalStockCount = lowStockItems.length;
+    const draftOrdersCount = draftOrders?.length ?? 0;
+
     return (
         <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
             <div className="flex flex-wrap items-center justify-between gap-y-4 space-y-2">
@@ -54,15 +72,17 @@ export default function StockAlertsPage() {
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 <KpiCard
                     title="Critical Stock"
-                    value="12 Items"
+                    value={`${criticalStockCount} Items`}
                     description={<span className="text-destructive font-medium">Needs immediate attention</span>}
                     icon={<AlertCircle className="h-6 w-6 text-destructive" />}
+                    isLoading={productsLoading}
                 />
                 <KpiCard
                     title="Draft Orders"
-                    value="4 POs"
+                    value={`${draftOrdersCount} POs`}
                     description={<span>Awaiting approval</span>}
                     icon={<FileText className="h-4 w-4 text-muted-foreground" />}
+                    isLoading={poLoading}
                 />
                 <KpiCard
                     title="Daily Adjustments"
@@ -76,7 +96,7 @@ export default function StockAlertsPage() {
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div>
                         <CardTitle>Low Stock Alerts</CardTitle>
-                        <CardDescription>Items that have fallen below their set threshold.</CardDescription>
+                        <CardDescription>Items that have fallen below their set threshold of 10 units.</CardDescription>
                     </div>
                     <Badge variant="destructive">Action Required</Badge>
                 </CardHeader>
@@ -86,24 +106,33 @@ export default function StockAlertsPage() {
                             <TableRow>
                                 <TableHead>Item Name</TableHead>
                                 <TableHead className="text-center">Current Stock</TableHead>
-                                <TableHead className="text-center">Threshold</TableHead>
                                 <TableHead>Unit Price (KES)</TableHead>
                                 <TableHead>Preferred Supplier</TableHead>
                                 <TableHead className="text-right">Action</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {lowStockItems.map((item) => (
+                            {productsLoading ? (
+                                [...Array(3)].map((_, i) => (
+                                    <TableRow key={i}>
+                                        <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                                        <TableCell className="text-center"><Skeleton className="h-5 w-16 mx-auto" /></TableCell>
+                                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                                        <TableCell><Skeleton className="h-5 w-28" /></TableCell>
+                                        <TableCell className="text-right"><Skeleton className="h-8 w-32 ml-auto" /></TableCell>
+                                    </TableRow>
+                                ))
+                            ) : lowStockItems.length > 0 ? (
+                                lowStockItems.map((item) => (
                                 <TableRow key={item.sku}>
                                     <TableCell>
                                         <div className="font-medium">{item.name}</div>
                                         <div className="text-sm text-muted-foreground">SKU: {item.sku}</div>
                                     </TableCell>
                                     <TableCell className="text-center">
-                                        <Badge variant="destructive" className="font-semibold">{item.currentStock} Units</Badge>
+                                        <Badge variant="destructive" className="font-semibold">{item.stock} Units</Badge>
                                     </TableCell>
-                                    <TableCell className="text-center">{item.threshold} Units</TableCell>
-                                    <TableCell>KES {item.unitPrice.toFixed(2)}</TableCell>
+                                    <TableCell>KES {item.price.toFixed(2)}</TableCell>
                                     <TableCell>{item.supplier}</TableCell>
                                     <TableCell className="text-right">
                                         <Button variant="outline" size="sm">
@@ -112,7 +141,13 @@ export default function StockAlertsPage() {
                                         </Button>
                                     </TableCell>
                                 </TableRow>
-                            ))}
+                            ))) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-24 text-center">
+                                        No low stock items. Everything is well-stocked!
+                                    </TableCell>
+                                </TableRow>
+                            )}
                         </TableBody>
                     </Table>
                 </CardContent>
