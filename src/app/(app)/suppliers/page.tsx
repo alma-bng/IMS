@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useAuthContext } from '@/components/app/auth-provider';
 import { useCollection, useFirestore, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking, deleteDocumentNonBlocking } from "@/firebase";
 import { collection, doc, serverTimestamp, orderBy, query } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import type { Supplier, PurchaseOrder } from '@/lib/types';
+import type { Supplier, PurchaseOrder, Product, PurchaseOrderItem } from '@/lib/types';
 import {
   Avatar,
   AvatarFallback
@@ -47,12 +48,15 @@ import {
   Briefcase,
   FileText,
   BarChart2,
+  X
 } from "lucide-react";
 import { KpiCard } from "@/components/app/kpi-card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
 
 // Helper for supplier status badge
 const getSupplierStatusBadge = (status: Supplier['status']) => {
@@ -89,38 +93,98 @@ const getAvatarFallback = (name: string) => name ? name.split(' ').map(n => n[0]
 export default function SuppliersPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { profile } = useAuthContext();
 
+  // State for supplier dialog
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+
+  // State for PO Dialog
+  const [isPoDialogOpen, setIsPoDialogOpen] = useState(false);
+  const [poSupplier, setPoSupplier] = useState<Supplier | null>(null);
+  const [poItems, setPoItems] = useState<PurchaseOrderItem[]>([]);
+  const [poTotalAmount, setPoTotalAmount] = useState(0);
+  const newItemProductIdRef = useRef<HTMLButtonElement>(null);
+  const newItemQtyRef = useRef<HTMLInputElement>(null);
+  const newItemCostRef = useRef<HTMLInputElement>(null);
+
+  // State for search
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
 
+  // Data fetching
   const suppliersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'suppliers'), orderBy('createdAt', 'desc')) : null, [firestore]);
   const { data: suppliers, isLoading: suppliersLoading } = useCollection<Supplier>(suppliersRef);
     
   const purchaseOrdersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'purchaseOrders'), orderBy('createdAt', 'desc')) : null, [firestore]);
   const { data: purchaseOrders, isLoading: poLoading } = useCollection<PurchaseOrder>(purchaseOrdersRef);
+  
+  const productsRef = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
+  const { data: products, isLoading: productsLoading } = useCollection<Product>(productsRef);
 
+  // Debounce search term
   useEffect(() => {
     const handler = setTimeout(() => {
         setDebouncedSearchTerm(searchTerm);
     }, 300);
-
-    return () => {
-        clearTimeout(handler);
-    };
+    return () => clearTimeout(handler);
   }, [searchTerm]);
 
+  // Calculate PO total
+  useEffect(() => {
+    const total = poItems.reduce((sum, item) => sum + (item.cost * item.quantity), 0);
+    setPoTotalAmount(total);
+  }, [poItems]);
+
+  // Supplier Dialog handlers
   const handleOpenDialog = (supplier?: Supplier) => {
     setEditingSupplier(supplier || null);
     setIsDialogOpen(true);
   };
-
   const handleCloseDialog = () => {
     setEditingSupplier(null);
     setIsDialogOpen(false);
   };
 
+  // PO Dialog Handlers
+  const handleOpenPoDialog = (supplier: Supplier) => {
+    setPoSupplier(supplier);
+    setIsPoDialogOpen(true);
+  };
+  const handleClosePoDialog = () => {
+    setIsPoDialogOpen(false);
+    setPoSupplier(null);
+    setPoItems([]);
+  };
+
+  const handleAddItemToPo = (e: React.FormEvent) => {
+      e.preventDefault();
+      const productId = newItemProductIdRef.current?.dataset.value;
+      const quantity = newItemQtyRef.current?.value;
+      const cost = newItemCostRef.current?.value;
+      const product = products?.find(p => p.id === productId);
+
+      if (product && quantity && cost && Number(quantity) > 0 && Number(cost) >= 0) {
+          const newItem: PurchaseOrderItem = {
+              productId: product.id,
+              productName: product.name,
+              quantity: Number(quantity),
+              cost: Number(cost),
+          };
+          setPoItems(prev => [...prev, newItem]);
+          // Reset form - this is tricky with refs, might need to clear them manually
+          if(newItemQtyRef.current) newItemQtyRef.current.value = "1";
+          if(newItemCostRef.current) newItemCostRef.current.value = "";
+      } else {
+          toast({ variant: 'destructive', title: "Invalid Item", description: "Please select a product and enter a valid quantity and cost."})
+      }
+  }
+
+  const handleRemovePoItem = (index: number) => {
+      setPoItems(prev => prev.filter((_, i) => i !== index));
+  }
+
+  // Form submission handlers
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!firestore) return;
@@ -157,6 +221,31 @@ export default function SuppliersPage() {
     }
   };
     
+  const handleCreatePo = () => {
+    if (!firestore || !poSupplier || !profile || poItems.length === 0) {
+        toast({ variant: 'destructive', title: "Cannot Create PO", description: "Missing supplier info or PO items." });
+        return;
+    }
+
+    const newPoRef = doc(collection(firestore, 'purchaseOrders'));
+    const newPoData: Omit<PurchaseOrder, 'id'> = {
+        poNumber: `#PO-${newPoRef.id.substring(0, 6).toUpperCase()}`,
+        supplierId: poSupplier.id,
+        supplierName: poSupplier.name,
+        orderDate: serverTimestamp(),
+        totalAmount: poTotalAmount,
+        status: 'Pending',
+        items: poItems,
+        userId: profile.id,
+        createdAt: serverTimestamp()
+    };
+    
+    setDocumentNonBlocking(newPoRef, { ...newPoData, id: newPoRef.id }, {});
+    
+    toast({ title: "Purchase Order Created", description: `${newPoData.poNumber} has been created for ${poSupplier.name}.` });
+    handleClosePoDialog();
+  };
+
   const handleDelete = (supplierId: string) => {
     if (!firestore) return;
     const docRef = doc(firestore, "suppliers", supplierId);
@@ -164,6 +253,7 @@ export default function SuppliersPage() {
     toast({ title: "Supplier Removed", description: "The supplier has been removed." });
   };
   
+  // Memoized lists
   const filteredSuppliers = useMemo(() => {
     if (!suppliers) return [];
     return suppliers.filter(s =>
@@ -319,7 +409,7 @@ export default function SuppliersPage() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                   <DropdownMenuItem onClick={() => handleOpenDialog(supplier)}>Edit Supplier</DropdownMenuItem>
-                                  <DropdownMenuItem>Create Purchase Order</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleOpenPoDialog(supplier)}>Create Purchase Order</DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem onClick={() => handleDelete(supplier.id)} className="text-destructive">Delete Supplier</DropdownMenuItem>
                               </DropdownMenuContent>
@@ -367,7 +457,7 @@ export default function SuppliersPage() {
                                   <TableRow key={order.id}>
                                       <TableCell className="font-medium">{order.poNumber}</TableCell>
                                       <TableCell>{order.supplierName}</TableCell>
-                                      <TableCell>{new Date(order.orderDate?.toDate()).toLocaleDateString()}</TableCell>
+                                      <TableCell>{order.createdAt ? new Date(order.createdAt.toDate()).toLocaleDateString() : 'N/A'}</TableCell>
                                       <TableCell className="text-right font-medium">{order.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
                                       <TableCell>{getPOStatusBadge(order.status)}</TableCell>
                                       <TableCell className="text-center">
@@ -444,6 +534,7 @@ export default function SuppliersPage() {
         </Tabs>
       </div>
 
+      {/* DIALOG FOR EDIT/ADD SUPPLIER */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <form onSubmit={handleSubmit}>
@@ -493,6 +584,89 @@ export default function SuppliersPage() {
               <Button type="submit">Save Supplier</Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+      
+      {/* DIALOG FOR CREATE PO */}
+      <Dialog open={isPoDialogOpen} onOpenChange={handleClosePoDialog}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Create Purchase Order</DialogTitle>
+            <DialogDescription>
+              For supplier: <span className="font-semibold">{poSupplier?.name}</span>
+            </DialogDescription>
+          </DialogHeader>
+          
+          <form onSubmit={handleAddItemToPo} className="grid grid-cols-12 gap-4 items-end border-b pb-4">
+             <div className="col-span-5">
+                <Label>Product</Label>
+                <Select>
+                    <SelectTrigger ref={newItemProductIdRef} disabled={productsLoading}>
+                        <SelectValue placeholder={productsLoading ? "Loading..." : "Select product"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {products?.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="col-span-2">
+                <Label>Quantity</Label>
+                <Input ref={newItemQtyRef} type="number" defaultValue="1" min="1" />
+            </div>
+            <div className="col-span-3">
+                <Label>Cost per Item (KES)</Label>
+                <Input ref={newItemCostRef} type="number" placeholder="e.g. 150.00" />
+            </div>
+            <div className="col-span-2">
+                <Button type="submit" className="w-full">Add Item</Button>
+            </div>
+          </form>
+
+          <div className="space-y-2">
+            <h4 className="font-medium">Order Items</h4>
+            <ScrollArea className="h-48">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Product</TableHead>
+                    <TableHead className="w-24 text-right">Quantity</TableHead>
+                    <TableHead className="w-32 text-right">Cost/Item</TableHead>
+                    <TableHead className="w-32 text-right">Subtotal</TableHead>
+                    <TableHead className="w-12 text-right"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {poItems.length > 0 ? poItems.map((item, index) => (
+                    <TableRow key={index}>
+                      <TableCell>{item.productName}</TableCell>
+                      <TableCell className="text-right">{item.quantity}</TableCell>
+                      <TableCell className="text-right">{item.cost.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-semibold">{(item.quantity * item.cost).toFixed(2)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => handleRemovePoItem(index)}>
+                            <X className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )) : (
+                    <TableRow>
+                        <TableCell colSpan={5} className="text-center text-muted-foreground h-24">No items added yet.</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </ScrollArea>
+          </div>
+
+          <div className="flex justify-end items-center gap-4 pt-4 border-t">
+              <span className="text-muted-foreground">Total Order Amount:</span>
+              <span className="text-2xl font-bold">KES {poTotalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          </div>
+          
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={handleClosePoDialog}>Cancel</Button>
+            <Button type="button" onClick={handleCreatePo} disabled={poItems.length === 0}>Create Purchase Order</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
