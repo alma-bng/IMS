@@ -266,13 +266,13 @@ export default function SuppliersPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Supplier</TableHead>
+                      <TableHead className="min-w-[250px]">Supplier</TableHead>
                       <TableHead>Rating</TableHead>
                       <TableHead>Contact</TableHead>
-                      <TableHead>Avg. Lead Time</TableHead>
-                      <TableHead>Status</TableHead>
+                      <TableHead className="text-center">Avg. Lead Time</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
                       <TableHead className="text-right">Total Spend (KES)</TableHead>
-                      <TableHead className="w-[50px] text-right">Actions</TableHead>
+                      <TableHead className="w-[50px] text-right"><span className="sr-only">Actions</span></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -307,8 +307,8 @@ export default function SuppliersPage() {
                               <p className="text-xs text-muted-foreground">{supplier.contactEmail}</p>
                           </div>
                         </TableCell>
-                        <TableCell>{supplier.leadTimeDays} Days</TableCell>
-                        <TableCell>{getSupplierStatusBadge(supplier.status)}</TableCell>
+                        <TableCell className="text-center">{supplier.leadTimeDays} Days</TableCell>
+                        <TableCell className="text-center">{getSupplierStatusBadge(supplier.status)}</TableCell>
                         <TableCell className="text-right font-mono">{supplier.totalSpent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>
