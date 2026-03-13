@@ -9,7 +9,7 @@ import { getAssistantResponse } from "@/app/actions/assistant";
 import { cn } from "@/lib/utils";
 import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
-import type { Product, Sale } from "@/lib/types";
+import type { Product, Sale, Supplier, PurchaseOrder } from "@/lib/types";
 
 
 type Message = {
@@ -34,6 +34,12 @@ export function ChatWidget() {
 
   const salesRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'sales'), orderBy('createdAt', 'desc'), limit(20)) : null, [firestore]);
   const { data: sales } = useCollection<Sale>(salesRef);
+
+  const suppliersRef = useMemoFirebase(() => firestore ? collection(firestore, 'suppliers') : null, [firestore]);
+  const { data: suppliers } = useCollection<Supplier>(suppliersRef);
+
+  const purchaseOrdersRef = useMemoFirebase(() => firestore ? query(collection(firestore, 'purchaseOrders'), orderBy('createdAt', 'desc'), limit(20)) : null, [firestore]);
+  const { data: purchaseOrders } = useCollection<PurchaseOrder>(purchaseOrdersRef);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -61,6 +67,15 @@ export function ChatWidget() {
       sales: sales?.map(s => ({
         ...s,
         createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt,
+      })),
+      suppliers: suppliers?.map(s => ({
+        ...s,
+        createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt,
+      })),
+      purchaseOrders: purchaseOrders?.map(po => ({
+        ...po,
+        createdAt: po.createdAt?.toDate ? po.createdAt.toDate().toISOString() : po.createdAt,
+        orderDate: po.orderDate?.toDate ? po.orderDate.toDate().toISOString() : po.orderDate,
       })),
     };
     
@@ -171,8 +186,8 @@ export function ChatWidget() {
                     <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What's my total inventory value?")}>
                         <Wallet className="mr-2 h-3 w-3" /> Check KES Stock Value
                     </Button>
-                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What were the M-Pesa sales today?")}>
-                        <TrendingUp className="mr-2 h-3 w-3" /> M-Pesa Sales Today
+                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What were my recent sales?")}>
+                        <TrendingUp className="mr-2 h-3 w-3" /> Recent Sales
                     </Button>
                     <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("Which items are low on stock?")}>
                         <AlertTriangle className="mr-2 h-3 w-3" /> Low Stock Items

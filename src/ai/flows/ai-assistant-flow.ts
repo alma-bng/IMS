@@ -26,6 +26,19 @@ const AiAssistantInputSchema = z.object({
       quantity: z.number(),
     })),
   })).optional().describe('A list of recent sales transactions.'),
+  suppliers: z.array(z.object({
+    name: z.string(),
+    category: z.string(),
+    status: z.string(),
+    totalSpent: z.number(),
+  })).optional().describe('A list of suppliers.'),
+  purchaseOrders: z.array(z.object({
+      poNumber: z.string(),
+      supplierName: z.string(),
+      totalAmount: z.number(),
+      status: z.string(),
+      createdAt: z.any(),
+  })).optional().describe('A list of recent purchase orders.'),
 });
 export type AiAssistantInput = z.infer<typeof AiAssistantInputSchema>;
 
@@ -53,9 +66,15 @@ You have been provided with a list of {{products.length}} products in the invent
 {{#if sales}}
 You have been provided with a list of the {{sales.length}} most recent sales. Use this to answer questions about recent transactions.
 {{/if}}
-{{#unless products}}{{#unless sales}}
+{{#if suppliers}}
+You have been provided with a list of {{suppliers.length}} suppliers. Use this to answer questions about supplier status, spending, and categories.
+{{/if}}
+{{#if purchaseOrders}}
+You have been provided with a list of {{purchaseOrders.length}} recent purchase orders. Use this to answer questions about pending orders and supplier transactions.
+{{/if}}
+{{#unless products}}{{#unless sales}}{{#unless suppliers}}{{#unless purchaseOrders}}
 No live data context was provided for this query.
-{{/unless}}{{/unless}}
+{{/unless}}{{/unless}}{{/unless}}{{/unless}}
 ---
 
 If you are asked to perform an action (e.g., "summarize sales for last month"), but you lack the necessary data, you should state what you need. For example: "I can only see the last 20 sales. To summarize for the whole month, I would need access to all sales data for that period."

@@ -17,6 +17,8 @@ export async function getAssistantResponse(query: string, context?: any) {
       query: validatedInput.query,
       products: validatedInput.context?.products,
       sales: validatedInput.context?.sales,
+      suppliers: validatedInput.context?.suppliers,
+      purchaseOrders: validatedInput.context?.purchaseOrders,
     };
 
     const result = await aiAssistant(flowInput);
