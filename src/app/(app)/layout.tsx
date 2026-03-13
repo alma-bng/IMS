@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useAuthContext } from "@/components/app/auth-provider";
@@ -8,6 +7,7 @@ import { Header } from "@/components/app/header";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
+import { ChatWidget } from "@/components/app/chat-widget";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useAuthContext();
@@ -36,6 +36,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <Header />
           <SidebarInset>
               {children}
+              <ChatWidget />
           </SidebarInset>
         </div>
       </SidebarProvider>

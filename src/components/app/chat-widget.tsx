@@ -47,68 +47,52 @@ export function ChatWidget() {
     }
   }, [messages, isLoading]);
 
-  const handleSendMessage = async () => {
-    if (!inputValue.trim() || isLoading) return;
+  const handleSendMessage = async (message?: string) => {
+    const messageToSend = message || inputValue;
+    if (!messageToSend.trim() || isLoading) return;
 
-    const userMessageContent = inputValue;
-    const userMessage: Message = { type: 'user', content: userMessageContent };
+    const userMessage: Message = { type: 'user', content: messageToSend };
     setMessages(prev => [...prev, userMessage]);
     setInputValue('');
     setIsLoading(true);
     
-    // Manually serialize the context data to remove Firebase Timestamps
     const plainContext = {
-      products: products?.map(p => ({
-        ...p,
-        // Convert Timestamps to ISO strings if they exist
-        createdAt: p.createdAt?.toDate ? p.createdAt.toDate().toISOString() : p.createdAt,
-        updatedAt: p.updatedAt?.toDate ? p.updatedAt.toDate().toISOString() : p.updatedAt,
-      })),
-      sales: sales?.map(s => ({
-        ...s,
-        createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt,
-      })),
-      suppliers: suppliers?.map(s => ({
-        ...s,
-        createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt,
-      })),
-      purchaseOrders: purchaseOrders?.map(po => ({
-        ...po,
-        createdAt: po.createdAt?.toDate ? po.createdAt.toDate().toISOString() : po.createdAt,
-        orderDate: po.orderDate?.toDate ? po.orderDate.toDate().toISOString() : po.orderDate,
-      })),
+      products: products?.map(p => ({ ...p, createdAt: p.createdAt?.toDate ? p.createdAt.toDate().toISOString() : p.createdAt, updatedAt: p.updatedAt?.toDate ? p.updatedAt.toDate().toISOString() : p.updatedAt })),
+      sales: sales?.map(s => ({ ...s, createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt })),
+      suppliers: suppliers?.map(s => ({ ...s, createdAt: s.createdAt?.toDate ? s.createdAt.toDate().toISOString() : s.createdAt })),
+      purchaseOrders: purchaseOrders?.map(po => ({ ...po, createdAt: po.createdAt?.toDate ? po.createdAt.toDate().toISOString() : po.createdAt, orderDate: po.orderDate?.toDate ? po.orderDate.toDate().toISOString() : po.orderDate })),
     };
     
-    const result = await getAssistantResponse(userMessageContent, plainContext);
+    const result = await getAssistantResponse(messageToSend, plainContext);
 
     let assistantMessageContent: React.ReactNode;
     if (result.error) {
-        assistantMessageContent = (
-            <div className="text-destructive">
-                <p>Sorry, something went wrong: {result.error}</p>
-            </div>
-        );
+        assistantMessageContent = ( <p className="text-destructive">Sorry, something went wrong: {result.error}</p> );
     } else {
         assistantMessageContent = result.response;
     }
     
-    const assistantResponse: Message = {
-        type: 'assistant',
-        content: assistantMessageContent,
-    };
-
+    const assistantResponse: Message = { type: 'assistant', content: assistantMessageContent };
     setMessages(prev => [...prev, assistantResponse]);
     setIsLoading(false);
   };
 
   const handleQuickQuery = (query: string) => {
     if (isOpen) {
-      setInputValue(query);
+      handleSendMessage(query);
     } else {
       setIsOpen(true);
+      // We will send the message once the widget is open via useEffect
       setInputValue(query);
     }
   }
+
+  useEffect(() => {
+      if (isOpen && inputValue && messages.length === 1) {
+          handleSendMessage(inputValue);
+      }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   return (
     <>
@@ -180,20 +164,22 @@ export function ChatWidget() {
                         </div>
                     </div>
                 )}
-                 <div className="pt-4">
-                    <p className="text-xs font-semibold text-muted-foreground mb-2">QUICK INSIGHTS</p>
-                    <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What's my total inventory value?")}>
-                        <Wallet className="mr-2 h-3 w-3" /> Check KES Stock Value
-                    </Button>
-                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What were my recent sales?")}>
-                        <TrendingUp className="mr-2 h-3 w-3" /> Recent Sales
-                    </Button>
-                    <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("Which items are low on stock?")}>
-                        <AlertTriangle className="mr-2 h-3 w-3" /> Low Stock Items
-                    </Button>
+                 {messages.length <=1 && !isLoading && (
+                    <div className="pt-4">
+                        <p className="text-xs font-semibold text-muted-foreground mb-2">QUICK INSIGHTS</p>
+                        <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What's my total inventory value?")}>
+                            <Wallet className="mr-2 h-3 w-3" /> Check KES Stock Value
+                        </Button>
+                        <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("What were my top 5 recent sales?")}>
+                            <TrendingUp className="mr-2 h-3 w-3" /> Recent Sales
+                        </Button>
+                        <Button variant="outline" size="sm" className="h-auto py-1 px-3" onClick={() => handleQuickQuery("Which items are low on stock?")}>
+                            <AlertTriangle className="mr-2 h-3 w-3" /> Low Stock Items
+                        </Button>
+                        </div>
                     </div>
-                </div>
+                )}
             </CardContent>
             <div className="border-t p-4 bg-background rounded-b-xl">
               <div className="relative">
@@ -211,7 +197,7 @@ export function ChatWidget() {
                   disabled={isLoading}
                 />
                 <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center">
-                  <Button size="icon" className="w-8 h-8" onClick={handleSendMessage} disabled={!inputValue.trim() || isLoading}>
+                  <Button size="icon" className="w-8 h-8" onClick={() => handleSendMessage()} disabled={!inputValue.trim() || isLoading}>
                       <Send className="w-4 h-4" />
                   </Button>
                 </div>
