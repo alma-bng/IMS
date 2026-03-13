@@ -5,7 +5,6 @@ import { useAuthContext } from "@/components/app/auth-provider";
 import { Sidebar, SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { SidebarNav } from "@/components/app/sidebar-nav";
 import { Header } from "@/components/app/header";
-import { ChatWidget } from "@/components/app/chat-widget";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
@@ -38,7 +37,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <SidebarInset>
               {children}
           </SidebarInset>
-          <ChatWidget />
         </div>
       </SidebarProvider>
   );
