@@ -61,17 +61,37 @@ When asked a question, provide a concise and accurate response based on the cont
 
 --- Available Data Context ---
 {{#if products}}
-You have been provided with a list of {{products.length}} products in the inventory. Use this data to answer questions about stock levels, product prices, categories, and total inventory value. To calculate total inventory value, you must sum the (price * stock) for all products.
+Products Data:
+{{#each products}}
+- Name: "{{this.name}}", Stock: {{this.stock}}, Price: {{this.price}}, Category: "{{this.category}}"
+{{/each}}
+You can use the Products Data to answer questions about stock levels, product prices, categories, and to calculate total inventory value by summing (price * stock) for all products.
 {{/if}}
+
 {{#if sales}}
-You have been provided with a list of the {{sales.length}} most recent sales. Use this to answer questions about recent transactions.
+Recent Sales Data (up to 20 most recent):
+{{#each sales}}
+- Sale on {{this.createdAt}}: Total Price: KES {{this.totalPrice}}. Items: {{#each this.items}}"{{this.productName}}" (x{{this.quantity}}){{#unless @last}}, {{/unless}}{{/each}}
+{{/each}}
+You can use the Recent Sales Data to answer questions about recent transactions.
 {{/if}}
+
 {{#if suppliers}}
-You have been provided with a list of {{suppliers.length}} suppliers. Use this to answer questions about supplier status, spending, and categories.
+Suppliers Data:
+{{#each suppliers}}
+- Name: "{{this.name}}", Category: "{{this.category}}", Status: "{{this.status}}", Total Spent: KES {{this.totalSpent}}
+{{/each}}
+You can use the Suppliers Data to answer questions about supplier status, spending, and categories.
 {{/if}}
+
 {{#if purchaseOrders}}
-You have been provided with a list of {{purchaseOrders.length}} recent purchase orders. Use this to answer questions about pending orders and supplier transactions.
+Purchase Orders Data (up to 20 most recent):
+{{#each purchaseOrders}}
+- PO Number: {{this.poNumber}}, Supplier: "{{this.supplierName}}", Total: KES {{this.totalAmount}}, Status: "{{this.status}}", Date: {{this.createdAt}}
+{{/each}}
+You can use the Purchase Orders Data to answer questions about pending orders and supplier transactions.
 {{/if}}
+
 {{#unless products}}{{#unless sales}}{{#unless suppliers}}{{#unless purchaseOrders}}
 No live data context was provided for this query.
 {{/unless}}{{/unless}}{{/unless}}{{/unless}}
