@@ -113,7 +113,7 @@ export type StockAdjustment = {
   reason: 'DAMAGED_GOODS' | 'MANUAL_RESTOCK' | 'EXPIRED_REMOVAL' | 'STOCK_COUNT_CORRECTION' | 'INITIAL_STOCK';
   adjustedByUserId: string;
   adjustedByUserName: string;
-  reference?: string;
+  reference: string;
   createdAt: any;
 };
 
