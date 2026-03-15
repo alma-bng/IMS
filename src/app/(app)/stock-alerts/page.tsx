@@ -119,6 +119,23 @@ export default function StockAlertsPage() {
             stock: increment(quantityChange),
             updatedAt: serverTimestamp(),
         });
+
+        const auditLogsCollection = collection(firestore, "auditLogs");
+        const newLogRef = doc(auditLogsCollection);
+        const auditLogData = {
+            id: newLogRef.id,
+            actorId: profile.id,
+            actorEmail: profile.email,
+            action: 'STOCK_ADJUSTMENT',
+            target: {
+                type: 'Product',
+                id: product.id,
+                displayName: product.name,
+            },
+            details: `Stock for '${product.name}' changed by ${quantityChange}. Reason: ${reason}.`,
+            createdAt: serverTimestamp(),
+        };
+        batch.set(newLogRef, auditLogData);
     
         try {
             await batch.commit();

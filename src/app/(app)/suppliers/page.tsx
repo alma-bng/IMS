@@ -194,7 +194,10 @@ export default function SuppliersPage() {
   // Form submission handlers
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!firestore) return;
+    if (!firestore || !profile) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Cannot perform action. Not authenticated.' });
+        return;
+    }
 
     const formData = new FormData(event.currentTarget);
     const docRef = editingSupplier
@@ -215,6 +218,18 @@ export default function SuppliersPage() {
     if (editingSupplier) {
         updateDocumentNonBlocking(docRef, { ...supplierData });
         toast({ title: "Supplier Updated", description: `${supplierData.name} has been successfully updated.` });
+
+        const auditLogRef = doc(collection(firestore, 'auditLogs'));
+        setDocumentNonBlocking(auditLogRef, {
+            id: auditLogRef.id,
+            actorId: profile.id,
+            actorEmail: profile.email,
+            action: 'SUPPLIER_UPDATE',
+            target: { type: 'Supplier', id: editingSupplier.id, displayName: supplierData.name },
+            details: `Updated details for supplier '${supplierData.name}'.`,
+            createdAt: serverTimestamp(),
+        }, {});
+
     } else {
         const newSupplierData = {
             ...supplierData,
@@ -225,6 +240,17 @@ export default function SuppliersPage() {
         };
         setDocumentNonBlocking(docRef, newSupplierData, {});
         toast({ title: "Supplier Added", description: `${supplierData.name} has been successfully added.` });
+
+        const auditLogRef = doc(collection(firestore, 'auditLogs'));
+        setDocumentNonBlocking(auditLogRef, {
+            id: auditLogRef.id,
+            actorId: profile.id,
+            actorEmail: profile.email,
+            action: 'SUPPLIER_CREATE',
+            target: { type: 'Supplier', id: docRef.id, displayName: newSupplierData.name },
+            details: `Created new supplier '${newSupplierData.name}'.`,
+            createdAt: serverTimestamp(),
+        }, {});
     }
   };
     
@@ -253,11 +279,25 @@ export default function SuppliersPage() {
     handleClosePoDialog();
   };
 
-  const handleDelete = (supplierId: string) => {
-    if (!firestore) return;
-    const docRef = doc(firestore, "suppliers", supplierId);
+  const handleDelete = (supplier: Supplier) => {
+    if (!firestore || !profile) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Cannot perform action. Not authenticated.' });
+      return;
+    }
+    const docRef = doc(firestore, "suppliers", supplier.id);
     deleteDocumentNonBlocking(docRef);
     toast({ title: "Supplier Removed", description: "The supplier has been removed." });
+
+    const auditLogRef = doc(collection(firestore, 'auditLogs'));
+    setDocumentNonBlocking(auditLogRef, {
+        id: auditLogRef.id,
+        actorId: profile.id,
+        actorEmail: profile.email,
+        action: 'SUPPLIER_DELETE',
+        target: { type: 'Supplier', id: supplier.id, displayName: supplier.name },
+        details: `Deleted supplier '${supplier.name}'.`,
+        createdAt: serverTimestamp(),
+    }, {});
   };
   
     const getLogoDataUrl = () => new Promise<string>(async (resolve, reject) => {
@@ -517,7 +557,7 @@ export default function SuppliersPage() {
                                   <DropdownMenuItem onClick={() => handleOpenDialog(supplier)}>Edit Supplier</DropdownMenuItem>
                                   <DropdownMenuItem onClick={() => handleOpenPoDialog(supplier)}>Create Purchase Order</DropdownMenuItem>
                                   <DropdownMenuSeparator />
-                                  <DropdownMenuItem onClick={() => handleDelete(supplier.id)} className="text-destructive">Delete Supplier</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleDelete(supplier)} className="text-destructive">Delete Supplier</DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                         </TableCell>
