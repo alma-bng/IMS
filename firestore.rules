@@ -57,6 +57,24 @@ service cloud.firestore {
              request.resource.data.email == resource.data.email &&
              request.resource.data.createdAt == resource.data.createdAt;
     }
+    
+    // ----------------------------------------------------------------
+    // Collection Rules: userRoles (for cross-service lookups)
+    // ----------------------------------------------------------------
+    match /userRoles/{userId} {
+      // Publicly readable for service-to-service checks (e.g., Storage rules).
+      allow read: if true;
+      
+      // A user can create their own role document upon signup.
+      allow create: if isOwner(userId);
+
+      // Only an admin can change a user's role.
+      allow update: if isAdmin();
+
+      // Only an admin can delete a user's role document.
+      allow delete: if isAdmin();
+    }
+
 
     // ----------------------------------------------------------------
     // Collection Rules: userProfiles
@@ -131,5 +149,3 @@ service cloud.firestore {
     }
   }
 }
-
-    

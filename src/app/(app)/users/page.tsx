@@ -152,6 +152,10 @@ export default function UsersPage() {
         updateDocumentNonBlocking(userDocRef, updatedData);
 
         if (oldRole !== newRole) {
+            // Also update the separate role document for cross-service rules
+            const roleDocRef = doc(firestore, "userRoles", editingUser.id);
+            updateDocumentNonBlocking(roleDocRef, { role: newRole });
+
             const auditLogsCollection = collection(firestore, "auditLogs");
             const newLogRef = doc(auditLogsCollection);
             const auditLogData = {

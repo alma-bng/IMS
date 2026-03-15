@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -103,6 +104,9 @@ export default function LoginPage() {
             };
 
             await setDoc(doc(firestore, "userProfiles", user.uid), userProfile);
+            
+            const userRole = { role: data.role };
+            await setDoc(doc(firestore, "userRoles", user.uid), userRole);
 
             toast({ title: 'Account Created', description: 'You can now sign in.' });
             setIsSignUp(false);

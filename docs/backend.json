@@ -71,6 +71,19 @@
       },
       "required": ["id", "email", "firstName", "lastName", "createdAt", "role"]
     },
+    "UserRole": {
+      "title": "User Role",
+      "description": "Stores a user's role for fast, cross-service security rule access.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "The role assigned to the user.",
+          "enum": ["super_admin", "admin", "inventory_manager", "cashier", "finance"]
+        }
+      },
+      "required": ["role"]
+    },
     "Supplier": {
       "title": "Supplier",
       "description": "Represents a supplier or vendor.",
@@ -185,6 +198,10 @@
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Stores individual user profiles, where the document ID matches the user's authenticated UID."
     },
+    "/userRoles/{userId}": {
+      "schema": { "$ref": "#/entities/UserRole" },
+      "description": "Stores user roles for fast, public read access by other services' security rules."
+    },
     "/suppliers/{supplierId}": {
       "schema": { "$ref": "#/entities/Supplier" },
       "description": "Stores supplier and vendor information."
@@ -207,5 +224,3 @@
     }
   }
 }
-
-    
