@@ -1,9 +1,9 @@
 
 'use client';
 
-import React, { createContext, useContext, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, ReactNode, useMemo, useEffect } from 'react';
 import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import type { User } from 'firebase/auth';
 
@@ -29,6 +29,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: profile, isLoading: isProfileLoading, error: profileError } = useDoc<UserProfile>(userDocRef);
 
   const role = useMemo(() => profile?.role ?? null, [profile]);
+
+  // Self-healing: Ensure userRoles document exists for any logged-in user with a profile.
+  // This is crucial for Firebase Storage security rules that depend on it.
+  useEffect(() => {
+    if (profile && firestore) {
+      const userRoleRef = doc(firestore, "userRoles", profile.id);
+      getDoc(userRoleRef).then(docSnap => {
+        if (!docSnap.exists()) {
+          // This can happen for users created before the userRoles collection was introduced.
+          // We create the document to ensure data consistency.
+          console.warn(`User role document missing for ${profile.email}. Creating it now to ensure permissions work correctly.`);
+          setDoc(userRoleRef, { role: profile.role });
+        }
+      });
+    }
+  }, [profile, firestore]);
 
   const value = useMemo(() => ({
     user,

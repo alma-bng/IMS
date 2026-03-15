@@ -150,7 +150,7 @@ export default function InventoryPage() {
           id: toastId,
           variant: 'destructive',
           title: "Upload Failed",
-          description: "Image could not be uploaded for some reason."
+          description: error.message || "Could not upload image. Please check your permissions."
         });
       },
       async () => { // Completion observer
@@ -163,7 +163,7 @@ export default function InventoryPage() {
             id: toastId,
             variant: 'destructive',
             title: "Upload Failed",
-            description: "Image could not be uploaded for some reason."
+            description: error.message || "Image uploaded, but failed to get the download URL."
           });
         }
       }
