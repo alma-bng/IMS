@@ -21,6 +21,7 @@ const AiAssistantInputSchema = z.object({
   sales: z.array(z.object({
     totalPrice: z.number(),
     createdAt: z.any(),
+    paymentMethod: z.string(),
     items: z.array(z.object({
       productName: z.string(),
       quantity: z.number(),
@@ -71,9 +72,9 @@ You can use the Products Data to answer questions about stock levels, product pr
 {{#if sales}}
 Recent Sales Data (up to 20 most recent):
 {{#each sales}}
-- Sale on {{this.createdAt}}: Total Price: KES {{this.totalPrice}}. Items: {{#each this.items}}"{{this.productName}}" (x{{this.quantity}}){{#unless @last}}, {{/unless}}{{/each}}
+- Sale on {{this.createdAt}}: Total Price: KES {{this.totalPrice}}, Payment Method: {{this.paymentMethod}}. Items: {{#each this.items}}"{{this.productName}}" (x{{this.quantity}}){{#unless @last}}, {{/unless}}{{/each}}
 {{/each}}
-You can use the Recent Sales Data to answer questions about recent transactions.
+You can use the Recent Sales Data to answer questions about recent transactions, including summarizing by payment method.
 {{/if}}
 
 {{#if suppliers}}
